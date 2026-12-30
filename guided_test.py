@@ -1,0 +1,35 @@
+from playwright.sync_api import sync_playwright
+import sys
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ t=b.new_page();t.set_default_timeout(6000);t.on('pageerror',lambda e:print('error',e))
+ base='http://127.0.0.1:'+sys.argv[1]+'/'
+ t.goto(base+'#job/0');t.wait_for_selector('.job')
+ def click(s):t.get_by_text(s,exact=True).first.click()
+ def field(s):return t.locator('[data-field="'+s+'"]')
+ click('Job sources and requirements');field('policy').select_option('Assistance allowed')
+ field('duty').fill('40% Review invoices and contracts.')
+ click('Save sources');click('Job match review');t.wait_for_selector('.currentText')
+ click('← Application dashboard');t.locator('a[href="#job/0/resume"]').click()
+ click('Write it for me');click('Use suggestion')
+ field('resumeWords').fill('2');assert 'over limit' in t.locator('.over').first.inner_text()
+ click('Format and file settings')
+ field('resumeFormatpages').fill('1')
+ field('resume').fill('Reviewed invoices.\n'*70)
+ click('Check PDF');t.wait_for_timeout(1800);print(t.locator('#output').inner_text())
+ assert 'Page limit exceeded' in t.locator('#output').inner_text()
+ with t.expect_download() as download:click('Download PDF')
+ download.value.save_as('/tmp/test-shr.pdf')
+ with t.expect_download() as download:click('Download Word')
+ download.value.save_as('/tmp/test-shr.docx')
+ t.goto(base+'#new');t.wait_for_selector('#scan')
+ t.locator('[data-load="duty"]').set_input_files('/tmp/test-shr.pdf')
+ t.wait_for_timeout(1200);assert 'Reviewed invoices' in field('duty').input_value()
+ field('url').fill('https://calcareers.ca.gov/CalHrPublic/Jobs/JobPostingPrint.aspx?jcid=538226')
+ click('Read posting and links');t.wait_for_function("document.querySelector('#read').disabled===false",timeout=38000)
+ print(field('title').input_value(),field('code').input_value(),t.locator('[role=status]').inner_text())
+ assert field('code').input_value()=='JC-538226'
+ t.set_viewport_size({'width':375,'height':800})
+ for route in ['new','job/0','job/0/resume','job/0/match','job/0/sources','job/0/review']:
+  t.goto(base+'#'+route);t.wait_for_timeout(180);print(route,t.evaluate('document.body.scrollWidth'))
+ print('PASS')
