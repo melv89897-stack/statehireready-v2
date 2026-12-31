@@ -28,6 +28,9 @@ with sync_playwright() as p:
    click('[data-key=reason]')
    click('[data-ai]')
   field=t.locator('[data-field$=".'+key+'"]')
+  if key=='duties':
+   field.fill('Checked invoices and filed records.')
+   assert t.locator('.coach textarea').first.input_value()==field.input_value()
   old=field.input_value()
   t.locator('.coach textarea').first.fill('filed documents' if key=='duties' else 'moved')
   click('[data-send-ai]')
@@ -40,5 +43,5 @@ with sync_playwright() as p:
   assert field.input_value()!=old
   t.get_by_text('Undo',exact=True).click()
   assert field.input_value()==old
- assert 'filed documents' in calls[1]['history'] and not calls[-1]['history']
+ assert calls[0]['original']==calls[1]['original']=='filed documents' and not calls[0]['answer'] and calls[1]['answer']=='Invoices' and not calls[-1]['history']
  print('Simulated AI PASS')
