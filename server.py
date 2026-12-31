@@ -1,9 +1,8 @@
 import ai_coach
-import os, base64, hmac
+import os, preview_login
 password=os.getenv("PREVIEW_PASSWORD")
 if (os.getenv("PRIVATE_PREVIEW") or os.getenv("RENDER")) and not (password or "").strip():
  raise SystemExit("Set PREVIEW_PASSWORD before deploying")
-auth=b"Basic "+base64.b64encode(("coach:"+(password or "")).encode())
 """Static preview and read-only public California posting import."""
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from html.parser import HTMLParser
@@ -40,12 +39,7 @@ class Handler(SimpleHTTPRequestHandler):
   if self.path=="/healthz" and self.command in ("GET","HEAD"):
    self.send_response(200);self.end_headers()
    return False
-  if password and not hmac.compare_digest(self.headers.get("Authorization","").encode(),auth):
-   self.send_response(401)
-   self.send_header("WWW-Authenticate",'Basic realm="StateHireReady preview", charset="UTF-8"')
-   self.end_headers()
-   return False
-  return True
+  return preview_login.authorized(self, password)
  def log_message(self,*args):pass
  def reply(self,status,obj):
   body=json.dumps(obj).encode()

@@ -8,7 +8,7 @@ RUN npm run build
 FROM python:3.12-slim
 WORKDIR /app
 COPY --from=build /app/public ./public
-COPY server.py ai_coach.py ./
+COPY server.py ai_coach.py preview_login.py ./
 ENV PRIVATE_PREVIEW=1
 USER 65534
 CMD ["sh","-c","exec python server.py ${PORT:-3000}"]
