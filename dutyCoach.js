@@ -75,7 +75,7 @@ export function dutyCoach(field, title, record, save, job) {
  <p data-help role="status"></p><button data-send>Save answer &amp; ask next question</button> <button data-skip>Skip question</button> <button data-finish>Write version 3 with my answers</button></div>
  <div class="choices"><button data-more>Add duties or answer more questions</button><button data-own>Practice writing my own</button></div>
  <div data-practice hidden><label>My practice version<textarea rows="5" spellcheck="true"></textarea><small></small></label>
- <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button><button data-revert hidden>Undo corrections</button></div><p data-tip role="status"></p></div></div>`;
+ <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button><button data-revert hidden>Undo corrections</button></div><p data-tip role="status"></p><div data-personal hidden><label><b data-prompt></b><input data-response placeholder="Type your answer here"></label><small>Your answer saves in this browser as you type. Updating your draft leaves the application unchanged.</small><button data-revise>Update my draft with this answer</button></div></div></div>`;
   const q = (k) => host.querySelector("[data-" + k + "]"),
     status = host.querySelector("[role=status]"),
     mine = host.querySelector("[data-practice] textarea"),
@@ -131,11 +131,22 @@ export function dutyCoach(field, title, record, save, job) {
     q("more").disabled = q("own").disabled = busy;
     q("undo").disabled = q("revert").disabled = busy;
     const list = !!state.listMode;
+    q("personal").hidden = !state.personalQuestion;
+    q("prompt").textContent = state.personalQuestion || "";
+    q("response").value = state.personalAnswer || "";
+    q("response").disabled = busy;
+    q("revise").disabled =
+      busy || !hasDetail(state.personalAnswer || "") || !mine.value.trim();
+    const last =
+      state.history.filter((x) => x.question !== "What else did you do?")
+        .length >= 3;
+    q("send").hidden = !list && last;
+    q("skip").hidden = list || last;
     q("ask").disabled = q("list").disabled = busy;
     q("ask").setAttribute("aria-pressed", String(!list));
     q("list").setAttribute("aria-pressed", String(list));
     q("listtip").hidden = !list;
-    q("number").hidden = q("skip").hidden = list;
+    q("number").hidden = list;
     q("question").textContent = list
       ? "What else did you do?"
       : state.first?.question ||
@@ -145,7 +156,7 @@ export function dutyCoach(field, title, record, save, job) {
       : "Type your answer here";
     reply.rows = list ? 5 : 2;
     q("send").textContent = list
-      ? "Save list and ask me a question"
+      ? "Save list"
       : "Save answer and ask next question";
     q("finish").textContent = "Write version 3";
     q("skip").disabled = busy || !!reply.value.trim();
@@ -155,7 +166,11 @@ export function dutyCoach(field, title, record, save, job) {
       hasDetail(state.response || "");
     q("finish").disabled = busy || !answered;
     q("help").textContent = answered
-      ? "Add another detail or write version 3 now."
+      ? list
+        ? "Write version 3 now or select Answer questions for more help."
+        : last
+          ? "Last question. Choose Write version 3 when ready."
+          : "You can finish early with Write version 3."
       : "Add a duty or answer a question to unlock version 3.";
     q("send").disabled = busy || !hasDetail(reply.value);
     q("check").disabled = q("proof").disabled = busy || !mine.value.trim();
@@ -219,11 +234,19 @@ export function dutyCoach(field, title, record, save, job) {
       ? "Close practice"
       : "Practice writing my own";
     q("practice").hidden = !practice;
+    q("tip").textContent = state.personalTip || "";
     mine.value = state.mine ?? state.current;
     q("talk").hidden = !!practice || (!state.talking && detailed);
     q("more").hidden = !q("talk").hidden;
     q("gap").hidden = !!first?.draft || !first?.gap;
-    q("number").textContent = "Question " + (history.length + 1);
+    q("number").textContent =
+      "Question " +
+      Math.min(
+        4,
+        history.filter((x) => x.question !== "What else did you do?").length +
+          1,
+      ) +
+      " of 4";
     q("question").textContent =
       first?.question ||
       "Think of one task you listed. How did you do it, step by step?";
@@ -271,6 +294,7 @@ export function dutyCoach(field, title, record, save, job) {
   q("own").onclick = () => {
     state.practice = !state.practice;
     state.mine ??= state.current;
+    save();
     draw();
     if (state.practice) mine.focus();
   };
@@ -289,6 +313,7 @@ export function dutyCoach(field, title, record, save, job) {
   mine.oninput = () => {
     q("tip").textContent = "";
     q("revert").hidden = true;
+    state.personalTip = "";
     state.mine = mine.value;
     save();
     controls();
@@ -303,6 +328,13 @@ export function dutyCoach(field, title, record, save, job) {
   q("ask").onclick = () => selectPath(false);
   q("list").onclick = () => selectPath(true);
   reply.value = (state.listMode ? state.notes : state.response) || "";
+  q("response").oninput = () => {
+    state.personalAnswer = q("response").value;
+    save();
+    q("revise").disabled =
+      !hasDetail(state.personalAnswer) || !mine.value.trim();
+  };
+  q("revise").onclick = () => send("coach", false, "revise");
   reply.oninput = () => {
     state[state.listMode ? "notes" : "response"] = reply.value;
     save();
@@ -314,7 +346,11 @@ export function dutyCoach(field, title, record, save, job) {
     if (action === "finish" && q("finish").disabled) return;
     const id = ++serial,
       initial = mode === "draft",
-      answer = follow ? reply.value.trim() : "";
+      answer = follow
+        ? reply.value.trim()
+        : action === "revise"
+          ? state.personalAnswer.trim()
+          : "";
     const pending =
       follow && action !== "skip"
         ? (state.listMode ? state.response : state.notes)?.trim()
@@ -349,7 +385,11 @@ export function dutyCoach(field, title, record, save, job) {
         body: JSON.stringify({
           guided: true,
           interview: follow ? action : "",
-          question: follow ? q("question").textContent : "",
+          question: follow
+            ? q("question").textContent
+            : action === "revise"
+              ? state.personalQuestion
+              : "",
           field: "duties",
           mode,
           title: title.value,
@@ -384,7 +424,7 @@ export function dutyCoach(field, title, record, save, job) {
             answer: answer || "Skipped",
             skipped: action === "skip",
           });
-        state.listMode = false;
+        if (action !== "finish") state.listMode = false;
         reply.value = "";
       }
       if (follow && action !== "finish" && data.question) {
@@ -400,14 +440,24 @@ export function dutyCoach(field, title, record, save, job) {
         return;
       }
       if (practicing) {
-        if (mode === "review" && data.draft && data.draft !== mine.value) {
+        if (
+          (mode === "review" || action === "revise") &&
+          data.draft &&
+          data.draft !== mine.value
+        ) {
           beforeProof = mine.value;
           state.mine = data.draft;
           q("revert").hidden = false;
         }
-        message.textContent = [data.feedback, data.question]
-          .filter(Boolean)
-          .join(" ");
+        if (action === "revise") {
+          state.personalTip =
+            "Your draft is updated. Review it above and choose Use my version when ready.";
+          state.personalQuestion = state.personalAnswer = "";
+        } else {
+          state.personalTip = data.feedback;
+          if (mode === "coach" && !state.personalAnswer)
+            state.personalQuestion = data.question;
+        }
       } else {
         if (
           data.draft &&
@@ -458,7 +508,12 @@ export function dutyCoach(field, title, record, save, job) {
   q("proof").onclick = () => send("review");
   q("skip").onclick = () => send("coach", true, "skip");
   q("finish").onclick = () => send("coach", true, "finish");
-  q("send").onclick = () => send("coach", true);
+  q("send").onclick = () => {
+    if (!state.listMode) return send("coach", true);
+    save();
+    q("help").textContent =
+      "List saved in this browser. Choose Write version 3 when ready.";
+  };
   function schedule() {
     clearTimeout(timer);
     q("auto").checked = enabled();

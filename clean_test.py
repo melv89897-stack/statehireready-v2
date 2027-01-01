@@ -102,3 +102,31 @@ with sync_playwright() as p:
  click('use')
  assert f.input_value()=='Filed documents and restocked supplies.'
  print('Quick list PASS')
+ def flow(r):
+  d=r.request.post_data_json
+  if d['interview']=='next':return r.fulfill(json=dict(question='Next task?'))
+  assert d['practicing']
+  r.fulfill(json=dict(draft='Filed tax forms.',question='' if d['answer'] else 'What forms?',feedback='Name the forms.'))
+ t.route('**/api/coach',flow)
+ click('own')
+ click('check')
+ box.locator('[data-response]').fill('tax forms')
+ t.reload()
+ assert box.locator('[data-response]').input_value()=='tax forms'
+ click('revise')
+ box.locator('[data-revert]').wait_for()
+ assert box.locator('[data-practice] textarea').input_value()=='Filed tax forms.'
+ assert f.input_value()=='Filed documents and restocked supplies.'
+ click('more')
+ click('list')
+ box.locator('[data-talk] textarea').fill('answered calls')
+ click('send')
+ assert box.locator('[data-listtip]').is_visible()
+ click('ask')
+ for i in range(1,4):
+  box.locator('[data-talk] textarea').fill('work '+str(i))
+  click('send')
+  box.get_by_text('Question '+str(i+1)+' of 4',exact=True).wait_for()
+ assert not box.locator('[data-send]').is_visible()
+ assert box.locator('[data-finish]').is_enabled()
+ print('Personal reply, list and interview limit PASS')
