@@ -13,7 +13,7 @@ with sync_playwright() as p:
   if data['interview']=='finish':
    assert 'invoices' in data['history'] and data['question']=='Which program?' and answer=='Excel'
 
-  r.fulfill(json=dict(draft='Filed invoices.' if answer else 'Filed documents.',question='Which documents?' if not answer else '',feedback='The action is clearer.',gap=''))
+  r.fulfill(json=dict(jobQuote='Organize invoice files.',draftQuote='Filed invoices.',draft='Filed invoices.' if answer else 'Filed documents.',question='Which documents?' if not answer else '',feedback='The action is clearer.',gap=''))
  t.route('**/api/coach',coach)
  t.goto('http://localhost:3000/#clean')
  f=t.locator('[data-field$=".duties"]')
@@ -50,3 +50,31 @@ with sync_playwright() as p:
  t.get_by_text('Resume clean application').click()
  assert f.input_value()=='Filed invoices.'
  print('Clean application PASS')
+
+ t.goto('http://localhost:3000/#new')
+ t.fill('[data-field=title]','Office Analyst')
+ t.fill('[data-field=duty]','Organize invoice files.')
+ t.select_option('[data-field=policy]',label='Assistance allowed')
+ t.click('#create')
+ t.wait_for_url('**/#job/0')
+ t.goto('http://localhost:3000/#copy/0')
+ box.locator('[data-review]').wait_for()
+ f.fill('did filing')
+ click('review')
+ click('more')
+ box.locator('[data-talk] textarea').fill('invoices')
+ click('send')
+ box.get_by_text('Which program?',exact=True).wait_for()
+ box.locator('[data-talk] textarea').fill('Excel')
+ click('finish')
+ notes=box.locator('[data-evidence]')
+ notes.get_by_text('“Organize invoice files.”',exact=True).wait_for()
+ assert '“Filed invoices.”' in notes.inner_text()
+ click('use')
+ assert f.input_value()=='Filed invoices.'
+ click('initial')
+ assert f.input_value()=='Filed documents.'
+ click('keep')
+ assert f.input_value()=='did filing'
+ assert t.evaluate("JSON.parse(localStorage['shr-1-clean']).master.experience[0].duties")=='Filed invoices.'
+ print('Job evidence and three choices PASS')

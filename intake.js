@@ -166,6 +166,7 @@ export function intake({ main, j, s, save, go, id, fresh }) {
             f = el.files[0],
             r = await readFile(f);
           remember(r.links);
+          if (k === "duty") draft.dutyLinks = [...(draft.dutyLinks || []), url];
           set(k, [draft[k], r.text].filter(Boolean).join("\n"));
         })),
   );
@@ -195,6 +196,7 @@ export function intake({ main, j, s, save, go, id, fresh }) {
         const [url, name] = todo[i];
         if (item.status !== "fulfilled" || draft.loaded?.includes(url)) return;
         const k = /duty/i.test(name) ? "duty" : "extra";
+        if (k === "duty") draft.dutyLinks = [...(draft.dutyLinks || []), url];
         set(k, [draft[k], name, item.value.text].filter(Boolean).join("\n"));
         remember(item.value.links);
         (draft.loaded ??= []).push(url);

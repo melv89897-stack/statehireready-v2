@@ -1,3 +1,4 @@
+import { evidence } from "./dutyEvidence.js";
 import { showCount } from "./counts.js";
 import { esc } from "./ui.js";
 
@@ -34,8 +35,9 @@ export function dutyCoach(field, title, record, save, job) {
  <aside><b>What changed and what’s missing</b><p data-basereason></p></aside></div>
  <div class="dutyOption" data-latest><div><b data-heading></b><p data-text></p><small data-count></small>
  <button data-use>Use short rewrite</button></div>
- <aside data-explain><b data-benefit></b><p data-why></p><p data-limit></p>
- <a href="https://calhr.ca.gov/wp-content/uploads/sites/361/2026/07/Hiring-Guide-Final-for-Statewide-Distribution.pdf" target="_blank" rel="noopener">CalHR hiring guide · Section II ↗</a></aside></div>
+ <aside data-explain><div data-evidence></div><b data-benefit></b><p data-why></p><p data-limit></p><div data-state><b>California screening guidance</b><p>CalHR lists relevant experience, proficiency with tools and results as possible criteria. Naming the task, how you did it and what you produced helps a reviewer assess your experience.</p>
+ <p><a href="https://calcareers.ca.gov/pdf/std678.pdf#page=4" target="_blank" rel="noopener">STD 678 · Employment history, p. 4 ↗</a></p></div>
+ <a href="https://calhr.ca.gov/wp-content/uploads/sites/361/2026/07/Hiring-Guide-Final-for-Statewide-Distribution.pdf#page=5" target="_blank" rel="noopener">CalHR hiring guide · Section II, p. 5 ↗</a></aside></div>
  <div data-pending class="dutyOption"><div><b>3 · Detailed duties</b><p>Answer questions about your work, then choose Write version 3.</p></div><aside><b>Why add details?</b><p>“Updated records” names the task. The type of record, software and checks you used can show how you did it.</p></aside></div>
  <small>These are writing options, not state ratings. ${posting ? "The coach sees an excerpt of this job posting." : "General guidance only. No job posting selected."}</small></div>
  <div data-message role="status"></div><button data-undo hidden>Undo application change</button>
@@ -51,7 +53,7 @@ export function dutyCoach(field, title, record, save, job) {
     status = host.querySelector("[role=status]"),
     mine = host.querySelector("[data-practice] textarea"),
     reply = host.querySelector("[data-talk] textarea"),
-    details = host.querySelector("details");
+    details = host.querySelector("[data-talk] details");
   let timer,
     active = false,
     serial = 0,
@@ -120,6 +122,9 @@ export function dutyCoach(field, title, record, save, job) {
     q("first").hidden = !first?.draft;
     q("original").textContent = state.original;
     const detailed = !!history.length && first?.draft !== state.base;
+    q("state").hidden = !detailed;
+    q("evidence").innerHTML =
+      detailed && first?.draft ? evidence(job, first) : "";
     q("base").hidden = !detailed || !state.base;
     q("pending").hidden = detailed;
     q("latest").classList.toggle("detailed", detailed);
@@ -131,7 +136,7 @@ export function dutyCoach(field, title, record, save, job) {
       state.shortNote ||
       "This version uses only your first notes. Your follow-up details appear in version 3.";
     q("benefit").textContent = detailed
-      ? "Why these details help"
+      ? "Why this version helps"
       : "What changed and what’s missing";
     q("limit").textContent = first?.gap || "";
     q("initial").textContent =
