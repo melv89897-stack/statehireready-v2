@@ -27,7 +27,28 @@ if (location.hash === "#clean") {
 const load = () =>
   JSON.parse(localStorage.getItem("shr-1-" + mode)) ||
   (mode === "demo" ? example() : blank());
+function freshDuties() {
+  if (mode !== "duties") {
+    const draft = blank();
+    draft.master = structuredClone(load().master);
+    draft.master.step = 2;
+    if (!draft.master.experience.length) draft.master.experience.push({});
+    for (const row of draft.master.experience) {
+      row.duties = "";
+      delete row.dutyGuide;
+      delete row.jobOrder;
+    }
+    if (!localStorage.getItem("shr-1-duties"))
+      localStorage.setItem("shr-1-duties", JSON.stringify(draft));
+    localStorage.setItem("shr-before-duties", mode);
+    mode = "duties";
+    localStorage.setItem("shr-mode", mode);
+  }
+  history.replaceState(null, "", "#master");
+}
+if (location.hash === "#fresh-duties") freshDuties();
 let s = load();
+if (mode === "duties" && location.hash === "#master") s.master.step = 2;
 function save() {
   try {
     localStorage.setItem("shr-1-" + mode, JSON.stringify(s));
@@ -74,19 +95,23 @@ function render() {
       .map(([p, t]) => link(p, t, active === p ? "current" : ""))
       .join("") +
     '</nav><button class="switch">' +
-    (mode === "clean"
-      ? "Clean application · Return to saved workspace"
-      : mode === "demo"
-        ? "Demo · Use my workspace"
-        : "My workspace · View demo") +
+    (mode === "duties"
+      ? "New duties · Return to previous workspace"
+      : mode === "clean"
+        ? "Clean application · Return to saved workspace"
+        : mode === "demo"
+          ? "Demo · Use my workspace"
+          : "My workspace · View demo") +
     "</button></div>";
   header.querySelector("button").onclick = () => {
     mode =
-      mode === "clean"
-        ? localStorage.getItem("shr-return") || "personal"
-        : mode === "demo"
-          ? "personal"
-          : "demo";
+      mode === "duties"
+        ? localStorage.getItem("shr-before-duties") || "personal"
+        : mode === "clean"
+          ? localStorage.getItem("shr-return") || "personal"
+          : mode === "demo"
+            ? "personal"
+            : "demo";
     localStorage.setItem("shr-mode", mode);
     s = load();
     go("home");
@@ -99,7 +124,20 @@ function render() {
     "Saved in this browser only. Use a private device. Independent of CalCareers.";
   const fn = Object.hasOwn(pages, page) ? pages[page] : pages.home;
   fn({ main, page, id, s, render, save, go });
-  if (page === "master" && mode !== "clean") {
+  if (page === "master" && mode !== "duties") {
+    const b = document.createElement("button");
+    b.textContent = localStorage.getItem("shr-1-duties")
+      ? "Resume new duties"
+      : "Start with blank duties";
+    b.onclick = () => {
+      freshDuties();
+      s = load();
+      s.master.step = 2;
+      render();
+    };
+    main.querySelector("h1").after(b);
+  }
+  if (page === "master" && mode !== "clean" && mode !== "duties") {
     const button = document.createElement("button");
     button.className = "text";
     button.textContent = localStorage.getItem("shr-1-clean")
