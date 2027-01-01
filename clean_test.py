@@ -82,3 +82,23 @@ with sync_playwright() as p:
  assert f.input_value()=='did filing'
  assert t.evaluate("JSON.parse(localStorage['shr-1-clean']).master.experience[0].duties")=='Filed invoices.'
  print('Job evidence and three choices PASS')
+ def extra(r):
+  data=r.request.post_data_json
+  if data['interview']=='finish':
+   assert 'restocked supplies' in data['answer']
+   assert data['question']=='What else did you do?'
+   return r.fulfill(json=dict(draft='Filed documents and restocked supplies.',question='',feedback='Added supplies.',gap=''))
+  coach(r)
+ t.route('**/api/coach',extra)
+ f.fill('filed docs')
+ click('review')
+ click('list')
+ box.locator('[data-talk] textarea').fill('restocked supplies')
+ click('ask')
+ click('list')
+ assert box.locator('[data-talk] textarea').input_value()=='restocked supplies'
+ click('finish')
+ box.locator('[data-base]').wait_for()
+ click('use')
+ assert f.input_value()=='Filed documents and restocked supplies.'
+ print('Quick list PASS')

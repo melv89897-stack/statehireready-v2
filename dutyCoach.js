@@ -63,16 +63,17 @@ export function dutyCoach(field, title, record, save, job) {
  <aside data-explain><div data-evidence></div><b data-benefit></b><p data-why></p><p data-limit></p><div data-state><b>California screening guidance</b><p>CalHR lists relevant experience, proficiency with tools and results as possible criteria. Naming the task, how you did it and what you produced helps a reviewer assess your experience.</p>
  <p><a href="https://calcareers.ca.gov/pdf/std678.pdf#page=4" target="_blank" rel="noopener">STD 678 · Employment history, p. 4 ↗</a></p></div>
  <a href="https://calhr.ca.gov/wp-content/uploads/sites/361/2026/07/Hiring-Guide-Final-for-Statewide-Distribution.pdf#page=5" target="_blank" rel="noopener">CalHR hiring guide · Section II, p. 5 ↗</a></aside></div>
- <div data-pending class="dutyOption"><div><b>3 · Detailed duties</b><p>Answer the questions below to build a statement from your experience.</p></div><aside><b>Why add details?</b><p>Example only · “Checked invoices” becomes “Compared invoice amounts with vendor quotes and reported differences to the office manager” when you confirm those steps.
+ <div data-pending class="dutyOption"><div><b>3 · Detailed duties</b><p>Answer questions or list duties you forgot. You can do both.</p></div><aside><b>Why add details?</b><p>Example only · “Checked invoices” becomes “Compared invoice amounts with vendor quotes and reported differences to the office manager” when you confirm those steps.
  <details><summary>See a help desk example</summary><p>“Helped with computers” could become “Answered support calls, walked staff through printer setup and tested the connection.” Include only steps you performed.</p><a target="_blank" rel="noopener" href="https://www.calcareers.ca.gov/CalHrPublic/FileDownload.aspx?aid=33971518&amp;name=DSITA629-151-1401-008.pdf">Example employer duty statement ↗</a></details></p></aside></div>
  <small>These are writing options, not state ratings. ${posting ? "The coach sees an excerpt of this job posting." : "General guidance only. No job posting selected."}</small></div>
  <div data-message role="status"></div><button data-undo hidden>Undo application change</button>
  <div data-next hidden>
- <div data-talk><h3>${posting ? "Interview for " + esc(job.title) : "Interview about your past work"}</h3><p>${posting ? "We’ll connect your experience to the posting." : "For questions about a specific opening, <a href='#new'>add a job</a> and open Experience in its application."}</p><b data-number></b><p data-gap></p>
+ <div data-talk><h3>${posting ? "Strengthen your duties for " + esc(job.title) : "Make your duties stronger"}</h3><p>${posting ? "We’ll connect your experience to the posting." : "For questions about a specific opening, <a href='#new'>add a job</a> and open Experience in its application."}</p><div class="choices"><button data-ask>Answer questions</button><button data-list>Add a quick list</button></div>
+ <p data-listtip hidden>Short phrases are fine. Put one task on each line or separate them with commas. We’ll combine these with your original duties and any answers you’ve given.</p><b data-number></b><p data-gap></p>
  <details hidden><summary>Earlier messages</summary><div></div></details>
  <label><span data-question></span><textarea rows="2" placeholder="Answer here or ask for a change"></textarea></label>
  <p data-help role="status"></p><button data-send>Save answer &amp; ask next question</button> <button data-skip>Skip question</button> <button data-finish>Write version 3 with my answers</button></div>
- <div class="choices"><button data-more>Start the interview for version 3</button><button data-own>Practice writing my own</button></div>
+ <div class="choices"><button data-more>Add duties or answer more questions</button><button data-own>Practice writing my own</button></div>
  <div data-practice hidden><label>My practice version<textarea rows="5" spellcheck="true"></textarea><small></small></label>
  <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button><button data-revert hidden>Undo corrections</button></div><p data-tip role="status"></p></div></div>`;
   const q = (k) => host.querySelector("[data-" + k + "]"),
@@ -129,15 +130,34 @@ export function dutyCoach(field, title, record, save, job) {
     q("apply").disabled = busy || !valid(mine.value);
     q("more").disabled = q("own").disabled = busy;
     q("undo").disabled = q("revert").disabled = busy;
+    const list = !!state.listMode;
+    q("ask").disabled = q("list").disabled = busy;
+    q("ask").setAttribute("aria-pressed", String(!list));
+    q("list").setAttribute("aria-pressed", String(list));
+    q("listtip").hidden = !list;
+    q("number").hidden = q("skip").hidden = list;
+    q("question").textContent = list
+      ? "What else did you do?"
+      : state.first?.question ||
+        "Think of one task you listed. How did you do it, step by step?";
+    reply.placeholder = list
+      ? "Answered calls\nCleaned restrooms\nRestocked supplies\nCompleted daily audits"
+      : "Type your answer here";
+    reply.rows = list ? 5 : 2;
+    q("send").textContent = list
+      ? "Save list and ask me a question"
+      : "Save answer and ask next question";
+    q("finish").textContent = "Write version 3";
     q("skip").disabled = busy || !!reply.value.trim();
     const answered =
       state.history.some((x) => !x.skipped && hasDetail(x.answer)) ||
-      hasDetail(reply.value);
+      hasDetail(state.notes || "") ||
+      hasDetail(state.response || "");
     q("finish").disabled = busy || !answered;
     q("help").textContent = answered
       ? "Add another detail or write version 3 now."
-      : "Answer at least one question about your work to unlock version 3. Skipping a question is fine.";
-    q("send").disabled = busy || !reply.value.trim();
+      : "Add a duty or answer a question to unlock version 3.";
+    q("send").disabled = busy || !hasDetail(reply.value);
     q("check").disabled = q("proof").disabled = busy || !mine.value.trim();
     mine.disabled = reply.disabled = busy;
     showCount(
@@ -273,7 +293,21 @@ export function dutyCoach(field, title, record, save, job) {
     save();
     controls();
   };
-  reply.oninput = controls;
+  function selectPath(list) {
+    state.listMode = list;
+    reply.value = (list ? state.notes : state.response) || "";
+    save();
+    controls();
+    reply.focus();
+  }
+  q("ask").onclick = () => selectPath(false);
+  q("list").onclick = () => selectPath(true);
+  reply.value = (state.listMode ? state.notes : state.response) || "";
+  reply.oninput = () => {
+    state[state.listMode ? "notes" : "response"] = reply.value;
+    save();
+    controls();
+  };
   let retry;
   async function send(mode, follow = false, action = "next") {
     if (busy || !host.isConnected) return;
@@ -281,6 +315,21 @@ export function dutyCoach(field, title, record, save, job) {
     const id = ++serial,
       initial = mode === "draft",
       answer = follow ? reply.value.trim() : "";
+    const pending =
+      follow && action !== "skip"
+        ? (state.listMode ? state.response : state.notes)?.trim()
+        : "";
+    const additions = pending
+      ? [
+          {
+            question: state.listMode
+              ? state.first?.question || "What did you do?"
+              : "What else did you do?",
+            answer: pending,
+            skipped: false,
+          },
+        ]
+      : [];
     const practicing = !initial && !follow;
     const original = practicing ? mine.value : state.original;
     const message = practicing ? q("tip") : status;
@@ -309,7 +358,9 @@ export function dutyCoach(field, title, record, save, job) {
           answer,
           draft: follow ? state.first?.draft || "" : "",
           practicing,
-          history: practicing ? "" : JSON.stringify(state.history),
+          history: practicing
+            ? ""
+            : JSON.stringify([...state.history, ...additions]),
         }),
       });
       if (r.status === 401)
@@ -323,12 +374,17 @@ export function dutyCoach(field, title, record, save, job) {
       if (follow && action !== "finish" && !data.question?.trim())
         throw Error("No new question returned. Please try again.");
       if (follow) {
+        if (action !== "skip") {
+          state.history.push(...additions);
+          state.notes = state.response = "";
+        }
         if (answer || action === "skip")
           state.history.push({
             question: q("question").textContent,
             answer: answer || "Skipped",
             skipped: action === "skip",
           });
+        state.listMode = false;
         reply.value = "";
       }
       if (follow && action !== "finish" && data.question) {
