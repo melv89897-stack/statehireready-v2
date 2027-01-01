@@ -1,3 +1,4 @@
+import { dutyCoach } from "./dutyCoach.js";
 import { availability, employmentAI } from "./employmentAI.js";
 import { prepareReview, continueReview } from "./dutyReview.js";
 import { dutyQuestions, rewriteDuty, vagueComputer } from "./duties.js";
@@ -6,7 +7,7 @@ import { showCount } from "./counts.js";
 import { esc, icon } from "./ui.js";
 import { prompts, propose } from "./prompts.js";
 const modes = ["Write it for me", "Coach me", "I’ll write it myself"];
-export function coach(root, record, save) {
+export function coach(root, record, save, job) {
   const panel = document.createElement("aside");
   panel.className = "coach";
   root.append(panel);
@@ -27,10 +28,10 @@ export function coach(root, record, save) {
   offline.append(panel);
   availability.then((ok) => {
     if (!root.isConnected) return;
-    if (ok)
-      for (const target of ["duties", "reason"])
-        employmentAI(field(target), field("title"), target);
-    else {
+    if (ok) {
+      dutyCoach(field("duties"), field("title"), record, save, job);
+      employmentAI(field("reason"), field("title"), "reason");
+    } else {
       offline.open = true;
       offline.querySelector("summary").textContent =
         "AI unavailable · Local writing templates";

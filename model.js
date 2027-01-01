@@ -7,9 +7,11 @@ export function blank() {
   };
 }
 export function copyJob(master, details) {
+  const profile = structuredClone(master);
+  for (const row of profile.experience || []) delete row.dutyGuide;
   return {
     ...details,
-    profile: structuredClone(master),
+    profile,
     status: "In progress",
   };
 }

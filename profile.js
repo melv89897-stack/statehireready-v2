@@ -133,7 +133,7 @@ export function profile({ s, main, page, id, save, render }) {
       .forEach(
         (el, i) =>
           (!job || (!restricted(job) && job.policy === "Assistance allowed")) &&
-          coach(el, m.experience[i], save),
+          coach(el, m.experience[i], save, job),
       );
   main.querySelectorAll("[data-step]").forEach(
     (b) =>

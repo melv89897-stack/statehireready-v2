@@ -18,7 +18,7 @@ with sync_playwright() as p:
   if route.request.method=='GET':return route.fulfill(json={'configured':True})
   data=route.request.post_data_json
   calls.append(data)
-  route.fulfill(json=reply if data['field']=='duties' else dict(reply,draft='Relocated.'))
+  route.fulfill(json=dict(reply,gap='Identify the type of record.',draft='Filed documents.' if data['mode']=='draft' else 'Filed invoices.') if data['field']=='duties' else dict(reply,draft='Relocated.'))
  t.route('**/api/coach',fake)
  t.goto('http://localhost:3000/#master')
  field=t.locator('[data-field$=".duties"]')
@@ -27,40 +27,36 @@ with sync_playwright() as p:
  box=t.locator('[data-for=duties]')
  def click(k):box.locator('[data-'+k+']').click()
  def ready():box.get_by_text("Which documents?",exact=True).first.wait_for()
- click('write')
+ box.scroll_into_view_if_needed()
+ t.set_default_timeout(6500)
  ready()
- assert calls[0]['mode']=='draft' and calls[0]['original']==old
- assert field.input_value()==old
- mine=box.locator('[data-personal] textarea')
+ assert calls[0]['original']==old and calls[0]['guided'] and len(calls)==1
+ assert box.locator('[data-gap]').inner_text()=='Identify the type of record.'
+ click('own')
+ mine=box.locator('[data-practice] textarea')
  mine.fill('i filed invoices')
  click('check')
  box.locator('[data-copy]').wait_for()
- assert calls[-1]['original']=='i filed invoices' and calls[-1]['mode']=='review'
+ assert calls[-1]['original']=='i filed invoices'
  click('copy')
- assert mine.input_value()==reply['draft']
- mine.fill('I filed invoices.')
- box.locator('[data-dialog] textarea').fill('Construction invoices')
- click('send-ai')
- box.locator('summary').wait_for()
- assert calls[-1]['answer']=='Construction invoices' and mine.input_value()=='I filed invoices.'
- click('apply')
- assert field.input_value()=='I filed invoices.'
- click('undo')
- assert field.input_value()==old
- click('coach')
- ready()
- assert calls[-1]['mode']=='coach'
- click('use')
- assert field.input_value()==reply['draft']
- click('undo')
- click('own')
- assert mine.input_value()==old
- click('keep')
- assert field.input_value()==old
  click('proof')
- ready()
- assert calls[-1]['mode']=='review'
+ box.locator('[data-send]').wait_for()
+ box.locator('[data-next]>label textarea').fill('Construction invoices')
+ click('send')
+ box.locator('summary').wait_for()
+ assert calls[-1]['answer']=='Construction invoices'
+ assert box.locator('[data-text]').inner_text()=='Filed documents.'
+ click('apply')
+ assert field.input_value()=='Filed invoices.'
+ click('undo')
+ assert field.input_value()==old
+ t.reload()
+ click('use')
+ assert field.input_value()=='Filed documents.'
+ click('undo')
+ assert field.input_value()==old and mine.input_value()=='Filed invoices.'
  assert t.evaluate("document.body.scrollWidth<=390")
+ assert len(calls)==4
  box=t.locator('[data-for=reason]')
  t.locator('[data-field$=".reason"]').fill('moved')
  click('write')
@@ -69,3 +65,9 @@ with sync_playwright() as p:
  assert t.locator('[data-field$=".reason"]').input_value()=='Relocated.'
  assert field.input_value()==old
  print('Simulated AI PASS')
+ t.locator('#add').click()
+ second=t.locator('[data-for=duties]').nth(1)
+ second.scroll_into_view_if_needed()
+ assert not second.locator('[data-first]').is_visible()
+ assert t.locator('[data-for=duties]').first.locator('[data-text]').inner_text()=='Filed documents.'
+ print('Employer isolation PASS')

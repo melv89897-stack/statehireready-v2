@@ -37,7 +37,7 @@ class Handler(SimpleHTTPRequestHandler):
  def parse_request(self):
   if not super().parse_request():return False
   if self.path=="/healthz" and self.command in ("GET","HEAD"):
-   self.send_response(200);self.send_header("X-Preview-Version","inline-coach-1");self.end_headers()
+   self.send_response(200);self.send_header("X-Preview-Version","duty-guide-2");self.end_headers()
    return False
   return preview_login.authorized(self, password)
  def log_message(self,*args):pass
