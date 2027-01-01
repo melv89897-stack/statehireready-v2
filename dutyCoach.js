@@ -15,18 +15,20 @@ export function dutyCoach(field, title, record, save, job) {
     (workspace === "demo" && !localStorage.getItem(pref));
   host.innerHTML = `<div class="row"><strong>Duty statement coach</strong><label><input type="checkbox" data-auto> Automatic draft</label></div>
  <small>When on, OpenAI receives your job title and duties after you pause${posting ? " plus an excerpt of this posting or duty statement" : ""}. Practice text and replies go when you ask for feedback or send an answer. Leave out private details.</small>
- <div role="status"></div><button data-retry hidden>Try again</button>
- <div data-first hidden><h3>Recommended version</h3><p data-text></p><small data-count></small>
- <div class="choices"><button data-use>Use recommended version</button><button data-back hidden>Restore previous recommendation</button></div>
+ <button data-review>Show me what to change</button><div role="status"></div><button data-retry hidden>Try again</button>
+ <div data-first hidden><h3>What you wrote</h3><p data-original></p><button data-keep>Keep my wording</button>
+ <div data-base hidden><h3>First rewrite</h3><p data-clean></p><button data-initial>Use first rewrite</button></div>
+ <h3 data-heading>Suggested rewrite</h3><p data-text></p><small data-count></small>
+ <div class="choices"><button data-use>Use recommended version</button><button data-back hidden>Preview previous draft</button></div>
  <div data-explain><b>Why this is stronger</b><p data-why></p></div>
  <small>${posting ? "Compared with a posting excerpt. Verify the full posting." : "General writing guidance · No job posting selected"}</small></div>
  <div data-message role="status"></div><button data-undo hidden>Undo application change</button>
  <div data-next hidden>
- <div data-talk><h3>What could make this stronger?</h3><p data-gap></p>
+ <div data-talk><h3>Make it even stronger</h3><p data-gap></p>
  <details hidden><summary>Earlier messages</summary><div></div></details>
  <label><span data-question></span><textarea rows="2" placeholder="Answer here or ask for a change"></textarea></label>
- <button data-send>Update recommendation</button></div>
- <div class="choices"><button data-more>Continue coaching</button><button data-own>Practice writing my own</button></div>
+ <button data-send>Send answer and improve duties</button></div>
+ <div class="choices"><button data-more>Make it even stronger · Answer a question</button><button data-own>Practice writing my own</button></div>
  <div data-practice hidden><label>My practice version<textarea rows="5" spellcheck="true"></textarea><small></small></label>
  <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button><button data-revert hidden>Undo corrections</button></div><p data-tip role="status"></p></div></div>`;
   const q = (k) => host.querySelector("[data-" + k + "]"),
@@ -62,13 +64,24 @@ export function dutyCoach(field, title, record, save, job) {
     mine.value = reply.value = "";
   }
   function controls() {
+    q("review").hidden = !!state.first;
+    q("review").disabled = busy || !field.value.trim();
+    q("keep").disabled = busy;
+    q("initial").disabled =
+      busy || !state.base || state.base.length > field.maxLength;
+    q("keep").textContent =
+      state.original === field.value
+        ? "Keep my wording"
+        : "Use my original wording";
     const valid = (v) =>
       v?.trim() && v.length <= field.maxLength && v !== field.value;
     q("use").disabled = busy || !valid(state.first?.draft);
     q("use").textContent =
       state.first?.draft === field.value
         ? "Already in your application"
-        : "Use recommended version";
+        : state.history.length
+          ? "Use improved duties"
+          : "Use suggested rewrite";
     q("apply").disabled = busy || !valid(mine.value);
     q("back").disabled = q("more").disabled = q("own").disabled = busy;
     q("undo").disabled = q("revert").disabled = busy;
@@ -84,6 +97,13 @@ export function dutyCoach(field, title, record, save, job) {
   function draw() {
     const { first, history, practice, previous } = state;
     q("first").hidden = !first?.draft;
+    q("original").textContent = state.original;
+    q("base").hidden = !state.base || state.base === first?.draft;
+    q("clean").textContent = state.base || "";
+    q("heading").textContent =
+      history.length && first?.draft !== state.base
+        ? "Improved with your answers"
+        : "Suggested rewrite";
     const prior = new Set((state.back?.draft || "").toLowerCase().split(/\s+/));
     q("text").innerHTML = (first?.draft || "")
       .split(/(\s+)/)
@@ -108,8 +128,7 @@ export function dutyCoach(field, title, record, save, job) {
       : "Practice writing my own";
     q("practice").hidden = !practice;
     mine.value = state.mine ?? state.current;
-    q("talk").hidden =
-      !!practice || (!first?.question && !state.talking && !!first?.draft);
+    q("talk").hidden = !!practice || (!state.talking && !!first?.draft);
     q("more").hidden = !q("talk").hidden;
     q("gap").hidden = !first?.gap;
     q("question").textContent =
@@ -129,16 +148,29 @@ export function dutyCoach(field, title, record, save, job) {
     controls();
   }
   function apply(value, undo = false) {
+    if (!undo && value === field.value) {
+      q("message").textContent = "Your wording is in Duties performed above.";
+      return;
+    }
     if (undo) delete state.previous;
     else state.previous = field.value;
     state.current = field.value = value;
     state.practice = false;
+    state.talking = false;
+    status.textContent = "";
     field.dispatchEvent(new Event("input", { bubbles: true }));
     q("message").textContent = undo
       ? "Previous wording restored."
       : "Duties updated in your application.";
     draw();
+    field.scrollIntoView({ block: "center" });
   }
+  q("keep").onclick = () => apply(state.original);
+  q("initial").onclick = () => apply(state.base);
+  q("review").onclick = () => {
+    clearTimeout(timer);
+    send("draft");
+  };
   q("undo").onclick = () => apply(state.previous, true);
   q("use").onclick = () => apply(state.first.draft);
   q("apply").onclick = () => apply(mine.value);
@@ -176,7 +208,7 @@ export function dutyCoach(field, title, record, save, job) {
   reply.oninput = controls;
   let retry;
   async function send(mode, follow = false) {
-    if (busy || !host.isConnected || (mode === "draft" && !enabled())) return;
+    if (busy || !host.isConnected) return;
     const id = ++serial,
       initial = mode === "draft",
       answer = follow ? reply.value.trim() : "";
@@ -238,8 +270,9 @@ export function dutyCoach(field, title, record, save, job) {
         )
           state.back = state.first;
         if (!data.draft && state.first?.draft) data.draft = state.first.draft;
+        if (data.draft && !follow) state.base = data.draft;
         state.first = data;
-        state.talking = false;
+        state.talking = follow && !!data.question;
         message.textContent =
           data.draft?.length > field.maxLength
             ? "Over the limit. Ask for a shorter version."
@@ -275,14 +308,18 @@ export function dutyCoach(field, title, record, save, job) {
   function schedule() {
     clearTimeout(timer);
     q("auto").checked = enabled();
+    controls();
     if (state.first || busy) return;
     status.textContent = !enabled()
-      ? "Turn on Automatic draft once to enable it for this workspace."
+      ? "Type your duties above, then choose Show me what to change. This sends your job title and duties to OpenAI."
       : !field.value.trim()
         ? "Describe a task above in your own words."
         : "Your draft will appear here after you pause.";
     if (enabled() && field.value.trim() && active)
-      timer = setTimeout(() => send("draft"), 1800);
+      timer = setTimeout(
+        () => enabled() && !state.first && send("draft"),
+        1800,
+      );
   }
   q("auto").onchange = () => {
     localStorage.setItem(pref, q("auto").checked ? "yes" : "no");

@@ -38,6 +38,8 @@ with sync_playwright() as p:
  def ready():box.get_by_text("Which documents?",exact=True).first.wait_for()
  box.scroll_into_view_if_needed()
  t.set_default_timeout(6500)
+ box.locator("[data-first]").wait_for()
+ click("more")
  ready()
  assert calls[0]['original']==old and calls[0]['guided'] and len(calls)==1
  assert box.locator('[data-gap]').inner_text()=='Identify the type of record.'

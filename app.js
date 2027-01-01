@@ -9,6 +9,21 @@ const header = document.querySelector("header"),
   main = document.querySelector("main"),
   footer = document.querySelector("footer");
 let mode = localStorage.getItem("shr-mode") || "demo";
+function startClean() {
+  if (mode !== "clean") localStorage.setItem("shr-return", mode);
+  mode = "clean";
+  localStorage.setItem("shr-mode", mode);
+  if (!localStorage.getItem("shr-1-clean")) {
+    const fresh = blank();
+    fresh.master.step = 2;
+    fresh.master.experience.push({});
+    localStorage.setItem("shr-1-clean", JSON.stringify(fresh));
+  }
+}
+if (location.hash === "#clean") {
+  startClean();
+  history.replaceState(null, "", "#master");
+}
 const load = () =>
   JSON.parse(localStorage.getItem("shr-1-" + mode)) ||
   (mode === "demo" ? example() : blank());
@@ -59,10 +74,19 @@ function render() {
       .map(([p, t]) => link(p, t, active === p ? "current" : ""))
       .join("") +
     '</nav><button class="switch">' +
-    (mode === "demo" ? "Demo · Use my workspace" : "My workspace · View demo") +
+    (mode === "clean"
+      ? "Clean application · Return to saved workspace"
+      : mode === "demo"
+        ? "Demo · Use my workspace"
+        : "My workspace · View demo") +
     "</button></div>";
   header.querySelector("button").onclick = () => {
-    mode = mode === "demo" ? "personal" : "demo";
+    mode =
+      mode === "clean"
+        ? localStorage.getItem("shr-return") || "personal"
+        : mode === "demo"
+          ? "personal"
+          : "demo";
     localStorage.setItem("shr-mode", mode);
     s = load();
     go("home");
@@ -75,6 +99,19 @@ function render() {
     "Saved in this browser only. Use a private device. Independent of CalCareers.";
   const fn = Object.hasOwn(pages, page) ? pages[page] : pages.home;
   fn({ main, page, id, s, render, save, go });
+  if (page === "master" && mode !== "clean") {
+    const button = document.createElement("button");
+    button.className = "text";
+    button.textContent = localStorage.getItem("shr-1-clean")
+      ? "Resume clean application"
+      : "Start a clean application";
+    main.querySelector("h1").after(button);
+    button.onclick = () => {
+      startClean();
+      s = load();
+      render();
+    };
+  }
   icons();
   scrollTo(0, 0);
 }
