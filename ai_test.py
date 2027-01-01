@@ -21,27 +21,51 @@ with sync_playwright() as p:
   route.fulfill(json=reply if data['field']=='duties' else dict(reply,draft='Relocated.'))
  t.route('**/api/coach',fake)
  t.goto('http://localhost:3000/#master')
- def click(s):t.locator('.coach '+s).first.click()
- click('[data-ai]')
- for key in ['duties','reason']:
-  if key=='reason':
-   click('[data-key=reason]')
-   click('[data-ai]')
-  field=t.locator('[data-field$=".'+key+'"]')
-  if key=='duties':
-   field.fill('Checked invoices and filed records.')
-   assert t.locator('.coach textarea').first.input_value()==field.input_value()
-  old=field.input_value()
-  t.locator('.coach textarea').first.fill('filed documents' if key=='duties' else 'moved')
-  click('[data-send-ai]')
-  t.get_by_text('Which documents?',exact=True).wait_for()
-  assert old==field.input_value()
-  if key=='duties':
-   t.locator('.coach textarea').first.fill('Invoices')
-   click('[data-send-ai]')
-  click('[data-use]')
-  assert field.input_value()!=old
-  t.get_by_text('Undo',exact=True).click()
-  assert field.input_value()==old
- assert calls[0]['original']==calls[1]['original']=='filed documents' and not calls[0]['answer'] and calls[1]['answer']=='Invoices' and not calls[-1]['history']
+ field=t.locator('[data-field$=".duties"]')
+ old='worked on computer filed alot and did word and exel files'
+ field.fill(old)
+ box=t.locator('[data-for=duties]')
+ def click(k):box.locator('[data-'+k+']').click()
+ def ready():box.get_by_text("Which documents?",exact=True).first.wait_for()
+ click('write')
+ ready()
+ assert calls[0]['mode']=='draft' and calls[0]['original']==old
+ assert field.input_value()==old
+ mine=box.locator('[data-personal] textarea')
+ mine.fill('i filed invoices')
+ click('check')
+ box.locator('[data-copy]').wait_for()
+ assert calls[-1]['original']=='i filed invoices' and calls[-1]['mode']=='review'
+ click('copy')
+ assert mine.input_value()==reply['draft']
+ mine.fill('I filed invoices.')
+ box.locator('[data-dialog] textarea').fill('Construction invoices')
+ click('send-ai')
+ box.locator('summary').wait_for()
+ assert calls[-1]['answer']=='Construction invoices' and mine.input_value()=='I filed invoices.'
+ click('apply')
+ assert field.input_value()=='I filed invoices.'
+ click('undo')
+ assert field.input_value()==old
+ click('coach')
+ ready()
+ assert calls[-1]['mode']=='coach'
+ click('use')
+ assert field.input_value()==reply['draft']
+ click('undo')
+ click('own')
+ assert mine.input_value()==old
+ click('keep')
+ assert field.input_value()==old
+ click('proof')
+ ready()
+ assert calls[-1]['mode']=='review'
+ assert t.evaluate("document.body.scrollWidth<=390")
+ box=t.locator('[data-for=reason]')
+ t.locator('[data-field$=".reason"]').fill('moved')
+ click('write')
+ ready()
+ click('use')
+ assert t.locator('[data-field$=".reason"]').input_value()=='Relocated.'
+ assert field.input_value()==old
  print('Simulated AI PASS')

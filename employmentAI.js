@@ -6,157 +6,229 @@ export const availability = fetch("/api/coach", { cache: "no-store" })
   .then((r) => !!r.configured)
   .catch(() => false);
 
-export function employmentAI(panel, field, key, mode, session, local) {
-  const original = field(key).value;
-  const title = field("title").value;
-  if (session.original !== original || session.title !== title)
-    Object.assign(session, {
-      title,
-      original,
-      history: "",
-      draft: "",
-      answer: key === "duties" ? original : "",
-      source: original,
-      started: false,
-      question: "",
-      feedback: "",
-    });
-  const box = panel.querySelector(".prompt");
-  panel.querySelector(".tip").textContent =
-    "OpenAI receives your job title, this field, draft and coaching conversation when you send. Leave out names and contact details. Only Use suggestion changes your application.";
-  box.innerHTML = `<h3 data-question></h3><label><span data-label></span><textarea rows="2" placeholder="Use your own words. Spelling doesn’t matter."></textarea></label>
- <div class="choices"><button data-send-ai></button><button data-local>Use local help</button></div>
- <p role="status"></p><section hidden><p data-feedback></p><div class="grid"><div><b>Current wording</b><p>${esc(original || "Empty")}</p></div>
- <label>Editable draft<textarea rows="${key === "duties" ? 7 : 2}"></textarea><small></small></label></div>
- <div class="choices"><button data-use>Use suggestion</button><button data-more>Keep coaching</button><button data-keep>Keep original</button></div></section>`;
-  const get = (s) => box.querySelector(s);
-  const [answer, editor] = box.querySelectorAll("textarea");
-  const send = get("[data-send-ai]"),
-    status = get("[role=status]"),
-    use = get("[data-use]");
-  let busy = false;
-  const startingDuties = () => key === "duties" && !session.started;
-  function check() {
-    use.disabled =
+export function employmentAI(field, title, key) {
+  const host = document.createElement("div");
+  host.className = "coach inlineCoach wide";
+  host.dataset.for = key;
+  field.closest("label").after(host);
+  const limit = field.maxLength,
+    rows = key === "duties" ? 6 : 2;
+  host.innerHTML = `<strong>Writing coach · ${key === "duties" ? "Duties" : "Reason for leaving"}</strong>
+ <small>AI actions send your job title, wording and replies to OpenAI. Leave out private details.</small>
+ <div class="choices"><button data-write>Write it for me</button><button data-coach>Coach me</button><button data-own>I’ll write it myself</button><button data-proof>Fix spelling &amp; grammar</button></div>
+ <div role="status"></div><div data-result hidden>
+ <div data-why role="note"></div><div class="grid">
+ <div data-example hidden><b>AI suggestion</b><p></p><button data-use>Use suggestion</button></div>
+ <div data-personal hidden><label>My version<textarea rows="${rows}" spellcheck="true"></textarea><small></small></label>
+ <div class="choices"><button data-apply>Use my version</button><button data-check>Check my grammar</button></div>
+ <div data-correction hidden><b>Grammar check</b><p></p><button data-copy>Copy corrections into my version</button></div></div>
+ </div>
+ <div data-dialog hidden><details hidden><summary>Earlier messages</summary><div></div></details>
+ <label><span></span><textarea rows="2" placeholder="Answer or ask me to rewrite it another way"></textarea></label>
+ <button data-send-ai>Send answer</button></div>
+ <button class="text" data-keep>Keep original</button></div>
+ <button data-undo hidden>Undo</button>`;
+  const q = (s) => host.querySelector(s),
+    button = (k) => q("[data-" + k + "]");
+  const own = q("[data-personal] textarea"),
+    reply = q("[data-dialog] textarea"),
+    status = q("[role=status]");
+  let suggestion = "",
+    correction = "",
+    history = "",
+    previous,
+    busy = false,
+    question = "",
+    version = 0;
+  function refresh() {
+    host
+      .querySelectorAll("button,textarea")
+      .forEach((el) => (el.disabled = busy));
+    button("apply").disabled =
       busy ||
-      !editor.value.trim() ||
-      editor.value === original ||
-      editor.value.length > field(key).maxLength;
-    showCount(get("small"), editor.value, field(key).maxLength);
-    send.disabled =
-      busy ||
-      !(
-        answer.value.trim() ||
-        (!startingDuties() && original.trim()) ||
-        editor.value.trim()
+      !own.value.trim() ||
+      own.value.length > limit ||
+      own.value === field.value;
+    button("check").disabled = busy || !own.value.trim();
+    button("use").disabled =
+      busy || suggestion.length > limit || suggestion === field.value;
+    button("send-ai").disabled = busy || !reply.value.trim();
+    showCount(q("label small"), own.value, limit);
+  }
+  function reset() {
+    version++;
+    busy = false;
+    suggestion =
+      correction =
+      history =
+      question =
+      reply.value =
+      own.value =
+      status.textContent =
+        "";
+    button("why").textContent = "";
+    q("details div").replaceChildren();
+    for (const k of [
+      "result",
+      "example",
+      "personal",
+      "dialog",
+      "correction",
+      "undo",
+    ])
+      button(k).hidden = true;
+    q("details").hidden = true;
+    refresh();
+  }
+  field.addEventListener("input", reset);
+  title.addEventListener("input", reset);
+  function apply(value) {
+    const before = field.value;
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    previous = before;
+    status.textContent = "Application updated.";
+    button("undo").hidden = false;
+    field.scrollIntoView({ block: "center" });
+  }
+  button("undo").onclick = () => {
+    field.value = previous;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    status.textContent = "Original restored.";
+  };
+  button("use").onclick = () => apply(suggestion);
+  button("apply").onclick = () => apply(own.value);
+  button("keep").onclick = () => {
+    reset();
+    status.textContent = "Original kept.";
+  };
+  function personalize() {
+    button("result").hidden = false;
+    if (button("personal").hidden) own.value = field.value;
+    button("personal").hidden = false;
+    refresh();
+  }
+  button("own").onclick = () => {
+    personalize();
+    own.focus();
+  };
+  own.oninput = () => {
+    button("correction").hidden = true;
+    refresh();
+  };
+  reply.oninput = refresh;
+  button("copy").onclick = () => {
+    own.value = correction;
+    own.oninput();
+    own.focus();
+  };
+  function ask(text) {
+    question = text || "What would you like to add or change?";
+    q("[data-dialog] span").textContent = question;
+    button("result").hidden = button("dialog").hidden = false;
+  }
+  async function run(mode, follow = false, personal = false) {
+    if (busy) return;
+    const original = personal ? own.value : field.value;
+    const answer = follow ? reply.value.trim() : "";
+    if (!original.trim() && !answer && !suggestion) {
+      ask(
+        key === "duties"
+          ? "What did you do on a typical day?"
+          : "Why did you leave this job?",
       );
-    send.textContent = busy
-      ? "Working…"
-      : !startingDuties() && answer.value.trim()
-        ? "Send answer"
-        : session.started
-          ? "Refine draft"
-          : ["Write my draft", "Start coaching", "Review my wording"][mode];
-  }
-  function draw() {
-    const prefilled = startingDuties() && original.trim();
-    get("[data-label]").textContent = prefilled
-      ? "Duties from above · Edit or add details here before sending."
-      : "Your answer or notes";
-    answer.rows = prefilled ? 6 : 2;
-    get("[data-question]").textContent =
-      (prefilled && "Review your duties") ||
-      session.question ||
-      (session.started
-        ? "What would you like to add or change?"
-        : key === "duties"
-          ? "What did you do in this job?"
-          : "Why did you leave?");
-    answer.value = session.answer;
-    editor.value = session.draft;
-    get("section").hidden = !session.draft;
-    get("[data-feedback]").textContent = session.feedback;
-    check();
-  }
-  answer.oninput = () => {
-    session.answer = answer.value;
-    check();
-  };
-  editor.oninput = () => {
-    session.draft = editor.value;
-    check();
-  };
-  get("[data-local]").onclick = local;
-  get("[data-more]").onclick = () => answer.focus();
-  get("[data-keep]").onclick = () => {
-    session.original = null;
-    local();
-  };
-  send.onclick = async () => {
+      reply.focus();
+      return;
+    }
+    const token = version;
     busy = true;
-    editor.disabled = answer.disabled = true;
-    check();
-    status.textContent = "Waiting for OpenAI…";
+    refresh();
+    status.textContent =
+      mode === "review" ? "Checking your wording…" : "Working on your draft…";
+    status.scrollIntoView({ block: "nearest" });
     try {
       const response = await fetch("/api/coach", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Coach": "1" },
+        signal: AbortSignal.timeout(42000),
         body: JSON.stringify({
           field: key,
-          mode: ["draft", "coach", "review"][mode],
-          title,
-          original: startingDuties() ? session.answer : session.source,
-          draft: session.draft,
-          answer: startingDuties() ? "" : session.answer,
-          history: session.history,
+          title: title.value,
+          mode,
+          original,
+          answer,
+          draft: mode === "review" ? "" : suggestion,
+          history: mode === "review" ? "" : history,
         }),
       });
       const data = await response.json();
-      if (!box.isConnected) return;
+      if (token !== version || !host.isConnected) return;
       if (!response.ok) {
         status.textContent = data.error || "Please try again.";
         return;
       }
-      if (startingDuties()) {
-        session.source = session.answer;
-      } else
-        session.history = (
-          session.history +
-          "\n" +
-          JSON.stringify({ question: session.question, answer: session.answer })
-        ).slice(-5500);
-      session.started = true;
-      session.draft = data.draft || session.draft;
-      session.question = data.question;
-      session.feedback = data.feedback;
-      session.answer = "";
-      draw();
-      status.textContent = session.draft
-        ? "OpenAI replied. Review the facts before applying."
-        : data.feedback;
-      get("[data-question]").scrollIntoView({ block: "nearest" });
-    } catch {
-      status.textContent = "Couldn’t reach the coach. Retry or use local help.";
-    } finally {
-      busy = false;
-      editor.disabled = answer.disabled = false;
-      check();
-    }
-  };
-  use.onclick = () => {
-    const approved = editor.value,
-      el = field(key);
-    if (el.value !== original) return;
-    el.value = approved;
-    el.dispatchEvent(new Event("input"));
-    box.innerHTML = "<p>Updated this job.</p><button>Undo</button>";
-    get("button").onclick = () => {
-      if (el.value === approved) {
-        el.value = original;
-        el.dispatchEvent(new Event("input"));
+      const draft = data.draft?.trim();
+      if (!draft && !data.question && !data.feedback) throw Error();
+      status.textContent =
+        draft?.length > limit
+          ? "Over the character limit. Shorten the text before applying."
+          : draft
+            ? "Review the wording before using it. Your application is unchanged."
+            : "The coach needs more detail.";
+      if (personal) {
+        correction = draft || "";
+        button("correction").hidden = false;
+        q("[data-correction] p").textContent = [
+          correction,
+          data.feedback,
+          data.question,
+        ]
+          .filter(Boolean)
+          .join("\n");
+        button("copy").hidden = !correction || correction === own.value;
+        button("correction").scrollIntoView({ block: "nearest" });
+        return;
       }
-      local();
-    };
-  };
-  draw();
+      if (answer) {
+        history = (history + "\n" + JSON.stringify({ question, answer })).slice(
+          -4800,
+        );
+        reply.value = "";
+      }
+      if (question && answer) {
+        q("details").hidden = false;
+        q("details div").insertAdjacentHTML(
+          "beforeend",
+          "<p>" +
+            esc(question) +
+            "</p>" +
+            (answer ? "<p><b>You</b> " + esc(answer) + "</p>" : ""),
+        );
+      }
+      if (draft) {
+        suggestion = draft;
+        button("example").hidden = false;
+        q("[data-example] p").textContent = draft;
+        personalize();
+      }
+      button("why").textContent = data.feedback || "";
+      ask(data.question);
+      button("result").scrollIntoView({ block: "start" });
+    } catch {
+      if (token === version)
+        status.textContent =
+          "No reply received. Your text is safe. Try again or use local templates below.";
+    } finally {
+      if (token === version) {
+        busy = false;
+        refresh();
+      }
+    }
+  }
+  button("write").onclick = () => run("draft");
+  button("coach").onclick = () => run("coach");
+  button("proof").onclick = () => run("review");
+  button("check").onclick = () => run("review", false, true);
+  button("send-ai").onclick = () => run("coach", true);
+  reset();
 }

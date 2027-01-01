@@ -590,3 +590,15 @@ aside label {
 .coach:has([data-key="reason"][aria-pressed="true"]) textarea {
   min-height: 78px;
 }
+.inlineCoach {grid-column:1/-1; min-width:0; background:#e5f5ef; padding:18px; border-radius:14px;overflow-wrap:anywhere}
+.inlineCoach [hidden]{display:none!important}
+.inlineCoach small{display:block}
+.inlineCoach .grid>div{background:white;padding:16px;border-radius:12px;min-width:0}
+.inlineCoach p{white-space:pre-wrap}
+.inlineCoach [data-result]{scroll-margin-top:90px}
+.inlineCoach [data-why]:not(:empty),.inlineCoach [role=status]:not(:empty){padding:10px 0;font-weight:600}
+.inlineCoach [data-dialog]{border-top:1px solid #b9ddd3;margin:16px 0;padding-top:12px}
+.inlineCoach .choices [data-write],.inlineCoach .choices [data-apply]{background:#076f63;color:white}
+.inlineCoach [data-keep]{background:transparent;color:#12514c}
+.inlineCoach textarea{min-height:75px}
+@media(max-width:700px){.inlineCoach .grid{grid-template-columns:1fr}.inlineCoach{padding:12px}}

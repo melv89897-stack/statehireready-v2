@@ -21,15 +21,19 @@ export function coach(root, record, save) {
     record.coaching[key] = items;
     save();
   }
-  let ai = false,
-    ready = false;
-  const sessions = { duties: {}, reason: {} };
+  const offline = document.createElement("details");
+  offline.innerHTML = "<summary>Local writing templates</summary>";
+  root.append(offline);
+  offline.append(panel);
   availability.then((ok) => {
-    ready = ok;
-    const badge = panel.querySelector("[data-ai]");
-    if (badge && ok) {
-      badge.disabled = false;
-      badge.textContent = "Use OpenAI coach";
+    if (!root.isConnected) return;
+    if (ok)
+      for (const target of ["duties", "reason"])
+        employmentAI(field(target), field("title"), target);
+    else {
+      offline.open = true;
+      offline.querySelector("summary").textContent =
+        "AI unavailable · Local writing templates";
     }
   });
   function render() {
@@ -50,7 +54,7 @@ export function coach(root, record, save) {
       key === "duties" ? dutyQuestions(field(key).value, role) : role;
     index = Math.min(index, questions.length - 1);
     const [question, sentence] = questions[index];
-    panel.innerHTML = `<strong>${icon("pen-line")} Writing coach</strong> <button data-ai ${ready ? "" : "disabled"}>${ai ? "OpenAI selected" : ready ? "Use OpenAI coach" : "Local help · AI offline"}</button><div class="row"><b>1. What are we working on?</b><div class="choices">${["Duties", "Reason for leaving"].map((x, i) => `<button data-key="${i ? "reason" : "duties"}" aria-pressed="${key === (i ? "reason" : "duties")}">${x}</button>`).join("")}</div></div>
+    panel.innerHTML = `<strong>${icon("pen-line")} Writing coach</strong><div class="row"><b>1. What are we working on?</b><div class="choices">${["Duties", "Reason for leaving"].map((x, i) => `<button data-key="${i ? "reason" : "duties"}" aria-pressed="${key === (i ? "reason" : "duties")}">${x}</button>`).join("")}</div></div>
  <b>2. How would you like help?</b><div class="choices modes">${modes.map((x, i) => `<button data-mode="${i}" aria-pressed="${mode === i}">${x}</button>`).join("")}</div>
  <div class="tip"><b>Quick tip</b> ${notes[mode]}<small>Green shows your selection. Only “Use suggestion” replaces your text. You can undo it.</small></div><div class="prompt"></div>
  <div class="review" aria-live="polite"></div>`;
@@ -70,15 +74,6 @@ export function coach(root, record, save) {
           if (mode === 2) field(key).focus();
         }),
     );
-    panel.querySelector("[data-ai]").onclick = () => {
-      ai = true;
-      render();
-    };
-    if (ai)
-      return employmentAI(panel, field, key, mode, sessions[key], () => {
-        ai = false;
-        render();
-      });
     const box = panel.querySelector(".prompt");
     if (key === "reason") return reasonPrompt(box, field(key), mode, review);
     const active = selected().filter((x) => questions.some((q) => q[1] === x));
@@ -289,10 +284,7 @@ export function coach(root, record, save) {
     });
     el.addEventListener("input", (e) => {
       if (!e.isTrusted) return;
-      if (ai) {
-        render();
-        return;
-      }
+
       if (target === "reason") {
         key = target;
         index = 0;
@@ -303,10 +295,6 @@ export function coach(root, record, save) {
       }
     });
   }
-  field("reason").parentElement.insertAdjacentHTML(
-    "beforeend",
-    "<small>Use your own words. The coach below can help you rewrite this.</small>",
-  );
   field("duties").spellcheck = true;
   field("reason").spellcheck = true;
   render();
