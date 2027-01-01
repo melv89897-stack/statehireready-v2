@@ -27,7 +27,7 @@ with sync_playwright() as p:
   if route.request.method=='GET':return route.fulfill(json={'configured':True})
   data=route.request.post_data_json
   calls.append(data)
-  route.fulfill(json=dict(reply,gap='Identify the type of record.',draft='Filed documents.' if data['mode']=='draft' else 'Filed invoices.') if data['field']=='duties' else dict(reply,draft='Relocated.'))
+  route.fulfill(json=dict(reply,question='Which documents?' if data['mode']=='draft' else '',gap='Identify the type of record.',draft='Filed documents.' if data['mode']=='draft' else 'Filed invoices.') if data['field']=='duties' else dict(reply,draft='Relocated.'))
  t.route('**/api/coach',fake)
  t.goto('http://localhost:3000/#master')
  field=t.locator('[data-field$=".duties"]')
@@ -56,7 +56,7 @@ with sync_playwright() as p:
  assert box.locator('[data-text]').inner_text()=='Filed documents.'
  click('more')
  box.locator('[data-talk] textarea').fill('Construction invoices')
- click('send')
+ click('finish')
  box.locator('[data-base]').wait_for()
  assert calls[-1]['answer']=='Construction invoices' and calls[-1]['original']==old
  assert box.locator('[data-text]').inner_text()=='Filed invoices.'

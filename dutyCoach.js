@@ -6,7 +6,17 @@ export function dutyCoach(field, title, record, save, job) {
   host.className = "coach inlineCoach wide dutyGuide";
   host.dataset.for = "duties";
   field.closest("label").after(host);
-  const posting = (job?.duty || job?.requirements || "").trim().slice(0, 3400);
+  const posting =
+    job && (job.duty?.trim() || job.requirements?.trim() || job.extra?.trim())
+      ? [
+          "Target job " + (job.title || "") + " " + (job.classification || ""),
+          job.duty?.slice(0, 3200),
+          job.requirements?.slice(0, 2300),
+          job.extra?.slice(0, 900),
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
   const context = JSON.stringify([title.value, posting]);
   const workspace = localStorage.getItem("shr-mode") || "demo";
   const pref = "shr-auto-" + workspace;
@@ -26,15 +36,15 @@ export function dutyCoach(field, title, record, save, job) {
  <button data-use>Use short rewrite</button></div>
  <aside data-explain><b data-benefit></b><p data-why></p><p data-limit></p>
  <a href="https://calhr.ca.gov/wp-content/uploads/sites/361/2026/07/Hiring-Guide-Final-for-Statewide-Distribution.pdf" target="_blank" rel="noopener">CalHR hiring guide · Section II ↗</a></aside></div>
- <div data-pending class="dutyOption"><div><b>3 · Detailed duties</b><p>Answer a question below to build this version. You can keep adding details one answer at a time.</p></div><aside><b>Why add details?</b><p>“Updated records” names the task. The type of record, software and checks you used can show how you did it.</p></aside></div>
+ <div data-pending class="dutyOption"><div><b>3 · Detailed duties</b><p>Answer questions about your work, then choose Write version 3.</p></div><aside><b>Why add details?</b><p>“Updated records” names the task. The type of record, software and checks you used can show how you did it.</p></aside></div>
  <small>These are writing options, not state ratings. ${posting ? "The coach sees an excerpt of this job posting." : "General guidance only. No job posting selected."}</small></div>
  <div data-message role="status"></div><button data-undo hidden>Undo application change</button>
  <div data-next hidden>
- <div data-talk><h3>Make it even stronger</h3><p data-gap></p>
+ <div data-talk><h3>${posting ? "Interview for " + esc(job.title) : "Interview about your past work"}</h3><p>${posting ? "We’ll connect your experience to the posting." : "For questions about a specific opening, <a href='#new'>add a job</a> and open Experience in its application."}</p><b data-number></b><p data-gap></p>
  <details hidden><summary>Earlier messages</summary><div></div></details>
  <label><span data-question></span><textarea rows="2" placeholder="Answer here or ask for a change"></textarea></label>
- <button data-send>Send answer and improve duties</button></div>
- <div class="choices"><button data-more>Make it even stronger · Answer a question</button><button data-own>Practice writing my own</button></div>
+ <button data-send>Save answer &amp; ask next question</button> <button data-skip>Skip question</button> <button data-finish>Write version 3 with my answers</button></div>
+ <div class="choices"><button data-more>Start the interview for version 3</button><button data-own>Practice writing my own</button></div>
  <div data-practice hidden><label>My practice version<textarea rows="5" spellcheck="true"></textarea><small></small></label>
  <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button><button data-revert hidden>Undo corrections</button></div><p data-tip role="status"></p></div></div>`;
   const q = (k) => host.querySelector("[data-" + k + "]"),
@@ -91,6 +101,11 @@ export function dutyCoach(field, title, record, save, job) {
     q("apply").disabled = busy || !valid(mine.value);
     q("more").disabled = q("own").disabled = busy;
     q("undo").disabled = q("revert").disabled = busy;
+    q("skip").disabled = busy || !!reply.value.trim();
+    q("finish").disabled =
+      busy ||
+      (!reply.value.trim() &&
+        !state.history.some((x) => x.answer && !x.skipped));
     q("send").disabled = busy || !reply.value.trim();
     q("check").disabled = q("proof").disabled = busy || !mine.value.trim();
     mine.disabled = reply.disabled = busy;
@@ -154,6 +169,7 @@ export function dutyCoach(field, title, record, save, job) {
     q("talk").hidden = !!practice || (!state.talking && !!first?.draft);
     q("more").hidden = !q("talk").hidden;
     q("gap").hidden = !!first?.draft || !first?.gap;
+    q("number").textContent = "Question " + (history.length + 1);
     q("question").textContent =
       first?.question || "What would you like to add or change?";
     details.hidden = !history.length;
@@ -206,6 +222,7 @@ export function dutyCoach(field, title, record, save, job) {
   q("more").onclick = () => {
     state.practice = false;
     state.talking = true;
+    save();
     draw();
     reply.focus();
   };
@@ -223,7 +240,7 @@ export function dutyCoach(field, title, record, save, job) {
   };
   reply.oninput = controls;
   let retry;
-  async function send(mode, follow = false) {
+  async function send(mode, follow = false, action = "next") {
     if (busy || !host.isConnected) return;
     const id = ++serial,
       initial = mode === "draft",
@@ -234,7 +251,7 @@ export function dutyCoach(field, title, record, save, job) {
     q("message").textContent = "";
     busy = true;
     controls();
-    retry = () => send(mode, follow);
+    retry = () => send(mode, follow, action);
     q("retry").hidden = true;
     message.textContent = initial
       ? "Writing your suggested duties…"
@@ -246,6 +263,8 @@ export function dutyCoach(field, title, record, save, job) {
         signal: AbortSignal.timeout(42000),
         body: JSON.stringify({
           guided: true,
+          interview: follow ? action : "",
+          question: follow ? q("question").textContent : "",
           field: "duties",
           mode,
           title: title.value,
@@ -254,7 +273,7 @@ export function dutyCoach(field, title, record, save, job) {
           answer,
           draft: follow ? state.first?.draft || "" : "",
           practicing,
-          history: practicing ? "" : JSON.stringify(state.history).slice(-3000),
+          history: practicing ? "" : JSON.stringify(state.history),
         }),
       });
       if (r.status === 401)
@@ -266,8 +285,25 @@ export function dutyCoach(field, title, record, save, job) {
       if (!r.ok || (!data.draft && !data.question))
         throw Error(data.error || "No draft returned.");
       if (follow) {
-        state.history.push({ question: q("question").textContent, answer });
+        if (answer || action === "skip")
+          state.history.push({
+            question: q("question").textContent,
+            answer: answer || "Skipped",
+            skipped: action === "skip",
+          });
         reply.value = "";
+      }
+      if (follow && action !== "finish" && data.question) {
+        state.first.question = data.question;
+        state.talking = true;
+        status.textContent =
+          action === "skip"
+            ? "Question skipped."
+            : "Answer saved for version 3.";
+        save();
+        draw();
+        q("talk").scrollIntoView({ block: "center" });
+        return;
       }
       if (practicing) {
         if (mode === "review" && data.draft && data.draft !== mine.value) {
@@ -306,7 +342,7 @@ export function dutyCoach(field, title, record, save, job) {
       }
       save();
       draw();
-      if (follow) status.scrollIntoView({ block: "start" });
+      if (follow) q("latest").scrollIntoView({ block: "center" });
       if (practicing) message.scrollIntoView({ block: "nearest" });
     } catch (e) {
       if (id !== serial) return;
@@ -326,6 +362,8 @@ export function dutyCoach(field, title, record, save, job) {
   q("retry").onclick = () => retry();
   q("check").onclick = () => send("coach");
   q("proof").onclick = () => send("review");
+  q("skip").onclick = () => send("coach", true, "skip");
+  q("finish").onclick = () => send("coach", true, "finish");
   q("send").onclick = () => send("coach", true);
   function schedule() {
     clearTimeout(timer);

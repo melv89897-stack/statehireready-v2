@@ -5,7 +5,14 @@ with sync_playwright() as p:
  t.set_default_timeout(3500)
  t.on('pageerror',lambda e:print(e))
  def coach(r):
-  answer=r.request.post_data_json['answer']
+  data=r.request.post_data_json
+  answer=data['answer']
+  if data['interview']=='next':
+   assert data['question']=='Which documents?' and answer=='invoices'
+   return r.fulfill(json=dict(question='Which program?'))
+  if data['interview']=='finish':
+   assert 'invoices' in data['history'] and data['question']=='Which program?' and answer=='Excel'
+
   r.fulfill(json=dict(draft='Filed invoices.' if answer else 'Filed documents.',question='Which documents?' if not answer else '',feedback='The action is clearer.',gap=''))
  t.route('**/api/coach',coach)
  t.goto('http://localhost:3000/#clean')
@@ -22,6 +29,10 @@ with sync_playwright() as p:
  click('more')
  box.locator('[data-talk] textarea').fill('invoices')
  click('send')
+ box.get_by_text('Which program?',exact=True).wait_for()
+ assert not box.locator('[data-base]').is_visible()
+ box.locator('[data-talk] textarea').fill('Excel')
+ click('finish')
  box.locator('[data-base]').wait_for()
  assert f.input_value()=='Filed documents.'
  click('use')
