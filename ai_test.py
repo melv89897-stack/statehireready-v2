@@ -82,3 +82,18 @@ with sync_playwright() as p:
  assert not second.locator('[data-first]').is_visible()
  assert t.locator('[data-for=duties]').first.locator('[data-text]').inner_text()=='Filed documents.'
  print('Employer isolation PASS')
+ t.unroute('**/api/coach')
+ attempts=[]
+ def outage(route):
+  attempts.append(route.request.method)
+  if len(attempts)==1:return route.abort()
+  route.fulfill(json=dict(reply,gap='Check details.'))
+ t.route('**/api/coach',outage)
+ t.locator('[data-field$=".duties"]').nth(1).fill('Reviewed orders.')
+ second.locator('[data-retry]').click()
+ second.locator('[data-first]').wait_for()
+ assert attempts==['POST','POST']
+ t.reload()
+ second.locator('[data-first]').wait_for()
+ assert not t.locator('.record details[open]').count()
+ print('Offline recovery and saved draft PASS')

@@ -53,6 +53,10 @@ export function dutyCoach(field, title, record, save, job) {
     const valid = (v) =>
       v?.trim() && v.length <= field.maxLength && v !== field.value;
     q("use").disabled = !valid(state.first?.draft);
+    q("use").textContent =
+      state.first?.draft === field.value
+        ? "Already in your application"
+        : "Use AI draft";
     q("apply").disabled = !valid(mine.value);
     q("adopt").disabled = !valid(state.last?.draft);
     q("send").disabled = busy || !reply.value.trim();
@@ -158,7 +162,11 @@ export function dutyCoach(field, title, record, save, job) {
             mode === "review" ? "" : JSON.stringify(state.history).slice(-3000),
         }),
       });
-      const data = await r.json();
+      if (r.status === 401)
+        throw Error("Your preview session expired. Reload and sign in again.");
+      const data = await r
+        .json()
+        .catch(() => ({ error: "The coach is unavailable. Please retry." }));
       if (id !== serial || !host.isConnected) return;
       if (!r.ok || (!data.draft && !data.question))
         throw Error(data.error || "No draft returned.");
@@ -179,7 +187,10 @@ export function dutyCoach(field, title, record, save, job) {
       if (!initial) q("revision").scrollIntoView({ block: "nearest" });
     } catch (e) {
       if (id !== serial) return;
-      message.textContent = e.message + " Your wording is safe.";
+      message.textContent =
+        (e instanceof TypeError || e.name === "TimeoutError"
+          ? "Couldn’t reach the coach. Check your connection and retry."
+          : e.message) + " Your wording is safe.";
       message.after(q("retry"));
       q("retry").hidden = false;
     } finally {

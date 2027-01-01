@@ -1,5 +1,5 @@
 import { dutyCoach } from "./dutyCoach.js";
-import { availability, employmentAI } from "./employmentAI.js";
+import { employmentAI } from "./employmentAI.js";
 import { prepareReview, continueReview } from "./dutyReview.js";
 import { dutyQuestions, rewriteDuty, vagueComputer } from "./duties.js";
 import { reasonPrompt } from "./reasons.js";
@@ -26,17 +26,8 @@ export function coach(root, record, save, job) {
   offline.innerHTML = "<summary>Local writing templates</summary>";
   root.append(offline);
   offline.append(panel);
-  availability.then((ok) => {
-    if (!root.isConnected) return;
-    if (ok) {
-      dutyCoach(field("duties"), field("title"), record, save, job);
-      employmentAI(field("reason"), field("title"), "reason");
-    } else {
-      offline.open = true;
-      offline.querySelector("summary").textContent =
-        "AI unavailable · Local writing templates";
-    }
-  });
+  dutyCoach(field("duties"), field("title"), record, save, job);
+  employmentAI(field("reason"), field("title"), "reason");
   function render() {
     const notes =
       key === "reason"

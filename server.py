@@ -34,10 +34,14 @@ class Reader(HTMLParser):
     if url not in [x[0] for x in self.links]:self.links.append([url,name.strip()])
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw):super().__init__(*a,directory='public',**kw)
+ def end_headers(self):
+  if getattr(self,"path","").split("?")[0] in ("/","/index.html"):
+   self.send_header("Cache-Control","no-store")
+  super().end_headers()
  def parse_request(self):
   if not super().parse_request():return False
   if self.path=="/healthz" and self.command in ("GET","HEAD"):
-   self.send_response(200);self.send_header("X-Preview-Version","reason-only-3");self.end_headers()
+   self.send_response(200);self.send_header("X-Preview-Version","draft-recovery-4");self.end_headers()
    return False
   return preview_login.authorized(self, password)
  def log_message(self,*args):pass
@@ -54,7 +58,10 @@ class Handler(SimpleHTTPRequestHandler):
   self.reply(status,obj)
  def do_GET(self):
   if self.path=="/api/coach":return self.reply(200,{"configured":ai_coach.configured()})
-  if not self.path.startswith('/read?'):return super().do_GET()
+  if not self.path.startswith('/read?'):
+   if getattr(self,"path","").split("?")[0] in ("/","/index.html"):
+    del self.headers["If-Modified-Since"]
+   return super().do_GET()
   try:
    url=parse_qs(urlsplit(self.path).query)['url'][0]
    if not allowed(url):raise ValueError()

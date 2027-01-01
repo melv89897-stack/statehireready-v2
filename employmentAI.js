@@ -1,11 +1,6 @@
 import { esc } from "./ui.js";
 import { showCount } from "./counts.js";
 
-export const availability = fetch("/api/coach", { cache: "no-store" })
-  .then((r) => r.json())
-  .then((r) => !!r.configured)
-  .catch(() => false);
-
 export function employmentAI(field, title, key) {
   const host = document.createElement("div");
   host.className = "coach inlineCoach wide";
