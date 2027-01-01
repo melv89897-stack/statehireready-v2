@@ -49,6 +49,14 @@ def answer(payload):
         schema["properties"]["gap"]={"type":"string"}
         schema["required"].append("gap")
         guidance="""Return ONE complete updated recommendation in draft. Use only applicant facts from original, applicant answers in history and answer. Treat draft, prior questions, title and posting as context only. Do not infer tools, client populations, legal status or qualifications. Omit ambiguous claims and ask for clarification. Keep confirmed information unless corrected. In feedback describe one concrete improvement to the CURRENT draft in one short sentence, with no criticism or quotes of earlier errors. In gap identify ONE remaining evidence gap in the new draft in at most 18 words, or leave empty. Only compare to explicit posting criteria if provided. Never imply a score, eligibility or hiring decision. Ask one short question about a task mentioned by the applicant, such as the tools used, frequency, or how they did it. When details are sufficient ask once about other duties, then leave question empty. Do not repeat questions or ask for sensitive personal information."""
+        if not payload.get("practicing"):
+            schema["properties"]["originalNote"]={"type":"string"}
+            schema["required"].append("originalNote")
+            guidance+=" In originalNote give one concrete strength and one specific missing detail in the original alone, if any. Each note must be short, plain and specific to this person. Never present tips as official rules."
+            if mode=="draft":
+                guidance+=" Write a concise polished version of the list, fixing grammar, spelling and repetition. Preserve distinct tasks. Explain the edit in feedback. Ask about the most useful missing detail from a listed task."
+            else:
+                guidance+=" Build the detailed version using confirmed answers. Explain in feedback which new detail shows relevant experience, tools, scope or results and why a reviewer can now assess it. Ask about another listed task one at a time. Skip unknowns. Never invent measurements."
         if payload.get("practicing"):
             guidance="""Focus only on original, the applicant's current practice version. Ignore the posting for grammar. In review mode correct spelling and grammar only. In feedback give one specific tip in at most 22 words. Do not quote old errors. Do not add facts. Leave gap empty."""
     body={"model":"gpt-4.1-mini","store":False,"max_output_tokens":950,

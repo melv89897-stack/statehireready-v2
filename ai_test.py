@@ -57,13 +57,12 @@ with sync_playwright() as p:
  click('more')
  box.locator('[data-talk] textarea').fill('Construction invoices')
  click('send')
- box.locator('[data-back]').wait_for()
+ box.locator('[data-base]').wait_for()
  assert calls[-1]['answer']=='Construction invoices' and calls[-1]['original']==old
  assert box.locator('[data-text]').inner_text()=='Filed invoices.'
  assert not mine.is_visible() and field.input_value()==old
- click('back')
- assert box.locator('[data-text]').inner_text()=='Filed documents.'
- click('back')
+ assert box.locator('[data-clean]').inner_text()=='Filed documents.'
+ assert box.locator('[data-heading]').inner_text()=='3 · Detailed duties'
  click('own')
  click('apply')
  assert field.input_value()=='Filed invoices.'

@@ -16,12 +16,18 @@ export function dutyCoach(field, title, record, save, job) {
   host.innerHTML = `<div class="row"><strong>Duty statement coach</strong><label><input type="checkbox" data-auto> Automatic draft</label></div>
  <small>When on, OpenAI receives your job title and duties after you pause${posting ? " plus an excerpt of this posting or duty statement" : ""}. Practice text and replies go when you ask for feedback or send an answer. Leave out private details.</small>
  <button data-review>Show me what to change</button><div role="status"></div><button data-retry hidden>Try again</button>
- <div data-first hidden><h3>What you wrote</h3><p data-original></p><button data-keep>Keep my wording</button>
- <div data-base hidden><h3>First rewrite</h3><p data-clean></p><button data-initial>Use first rewrite</button></div>
- <h3 data-heading>Suggested rewrite</h3><p data-text></p><small data-count></small>
- <div class="choices"><button data-use>Use recommended version</button><button data-back hidden>Preview previous draft</button></div>
- <div data-explain><b>Why this is stronger</b><p data-why></p></div>
- <small>${posting ? "Compared with a posting excerpt. Verify the full posting." : "General writing guidance · No job posting selected"}</small></div>
+ <div data-first hidden>
+ <h3>Choose the duties to put in your application</h3>
+ <div class="dutyOption"><div><b>1 · Your original</b><p data-original></p><button data-keep>Keep my wording</button></div>
+ <aside><b>What a reviewer can tell</b><p data-startnote></p><a target="_blank" rel="noopener" href="https://calcareers.ca.gov/pdf/std678.pdf">STD 678 · Duties performed ↗</a></aside></div>
+ <div data-base class="dutyOption" hidden><div><b>2 · Short rewrite</b><p data-clean></p><button data-initial>Use short rewrite</button></div>
+ <aside><b>What changed and what’s missing</b><p data-basereason></p></aside></div>
+ <div class="dutyOption" data-latest><div><b data-heading></b><p data-text></p><small data-count></small>
+ <button data-use>Use short rewrite</button></div>
+ <aside data-explain><b data-benefit></b><p data-why></p><p data-limit></p>
+ <a href="https://calhr.ca.gov/wp-content/uploads/sites/361/2026/07/Hiring-Guide-Final-for-Statewide-Distribution.pdf" target="_blank" rel="noopener">CalHR hiring guide · Section II ↗</a></aside></div>
+ <div data-pending class="dutyOption"><div><b>3 · Detailed duties</b><p>Answer a question below to build this version. You can keep adding details one answer at a time.</p></div><aside><b>Why add details?</b><p>“Updated records” names the task. The type of record, software and checks you used can show how you did it.</p></aside></div>
+ <small>These are writing options, not state ratings. ${posting ? "The coach sees an excerpt of this job posting." : "General guidance only. No job posting selected."}</small></div>
  <div data-message role="status"></div><button data-undo hidden>Undo application change</button>
  <div data-next hidden>
  <div data-talk><h3>Make it even stronger</h3><p data-gap></p>
@@ -79,11 +85,11 @@ export function dutyCoach(field, title, record, save, job) {
     q("use").textContent =
       state.first?.draft === field.value
         ? "Already in your application"
-        : state.history.length
-          ? "Use improved duties"
-          : "Use suggested rewrite";
+        : state.history.length && state.first?.draft !== state.base
+          ? "Use detailed duties"
+          : "Use short rewrite";
     q("apply").disabled = busy || !valid(mine.value);
-    q("back").disabled = q("more").disabled = q("own").disabled = busy;
+    q("more").disabled = q("own").disabled = busy;
     q("undo").disabled = q("revert").disabled = busy;
     q("send").disabled = busy || !reply.value.trim();
     q("check").disabled = q("proof").disabled = busy || !mine.value.trim();
@@ -98,12 +104,30 @@ export function dutyCoach(field, title, record, save, job) {
     const { first, history, practice, previous } = state;
     q("first").hidden = !first?.draft;
     q("original").textContent = state.original;
-    q("base").hidden = !state.base || state.base === first?.draft;
+    const detailed = !!history.length && first?.draft !== state.base;
+    q("base").hidden = !detailed || !state.base;
+    q("pending").hidden = detailed;
+    q("latest").classList.toggle("detailed", detailed);
+    q("startnote").textContent =
+      state.startNote ||
+      first?.originalNote ||
+      "The form asks what you personally did. Can a reader identify the task and what you worked on?";
+    q("basereason").textContent =
+      state.shortNote ||
+      "This version uses only your first notes. Your follow-up details appear in version 3.";
+    q("benefit").textContent = detailed
+      ? "Why these details help"
+      : "What changed and what’s missing";
+    q("limit").textContent = first?.gap || "";
+    q("initial").textContent =
+      field.value === state.base
+        ? "Short rewrite in application"
+        : "Use short rewrite";
     q("clean").textContent = state.base || "";
     q("heading").textContent =
       history.length && first?.draft !== state.base
-        ? "Improved with your answers"
-        : "Suggested rewrite";
+        ? "3 · Detailed duties"
+        : "2 · Short rewrite";
     const prior = new Set((state.back?.draft || "").toLowerCase().split(/\s+/));
     q("text").innerHTML = (first?.draft || "")
       .split(/(\s+)/)
@@ -116,8 +140,7 @@ export function dutyCoach(field, title, record, save, job) {
     q("why").textContent = first?.feedback || "";
     q("gap").textContent = first?.gap || "";
     q("next").hidden = !first;
-    q("explain").hidden = !first?.feedback;
-    q("back").hidden = !state.back?.draft;
+    q("explain").hidden = false;
 
     q("use").title = "Check the facts before applying";
 
@@ -130,7 +153,7 @@ export function dutyCoach(field, title, record, save, job) {
     mine.value = state.mine ?? state.current;
     q("talk").hidden = !!practice || (!state.talking && !!first?.draft);
     q("more").hidden = !q("talk").hidden;
-    q("gap").hidden = !first?.gap;
+    q("gap").hidden = !!first?.draft || !first?.gap;
     q("question").textContent =
       first?.question || "What would you like to add or change?";
     details.hidden = !history.length;
@@ -174,13 +197,6 @@ export function dutyCoach(field, title, record, save, job) {
   q("undo").onclick = () => apply(state.previous, true);
   q("use").onclick = () => apply(state.first.draft);
   q("apply").onclick = () => apply(mine.value);
-  q("back").onclick = () => {
-    [state.first, state.back] = [state.back, state.first];
-    status.textContent =
-      "Recommendation restored. Your application is unchanged.";
-    save();
-    draw();
-  };
   q("own").onclick = () => {
     state.practice = !state.practice;
     state.mine ??= state.current;
@@ -270,7 +286,13 @@ export function dutyCoach(field, title, record, save, job) {
         )
           state.back = state.first;
         if (!data.draft && state.first?.draft) data.draft = state.first.draft;
-        if (data.draft && !follow) state.base = data.draft;
+        if (!follow) {
+          state.startNote = data.originalNote;
+          state.shortNote = [data.feedback, data.gap].filter(Boolean).join(" ");
+          if (data.draft) state.base = data.draft;
+        }
+        if (follow && state.first?.draft && !state.base)
+          state.base = state.first.draft;
         state.first = data;
         state.talking = follow && !!data.question;
         message.textContent =

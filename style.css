@@ -617,3 +617,8 @@ aside label {
 .dutyGuide [data-talk] textarea{min-height:70px}
 .dutyGuide [role=status]{scroll-margin-top:75px}
 .dutyGuide mark{background:#d3f4e7;color:inherit;border-bottom:2px solid #3f9783}
+.dutyGuide .dutyOption{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1rem;background:white;padding:1rem;border-radius:14px;margin:.75rem 0;overflow-wrap:anywhere}
+.dutyOption aside{background:#fff5d4;padding:1rem;border-left:4px solid #df9a24;border-radius:8px;font-size:.94rem;align-self:start}
+.dutyOption.detailed{outline:2px solid #00776b}
+.dutyOption small{display:block;margin-bottom:.5rem}
+@media(max-width:720px){.dutyGuide .dutyOption{grid-template-columns:minmax(0,1fr)}}
