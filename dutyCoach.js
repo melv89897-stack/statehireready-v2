@@ -16,22 +16,23 @@ export function dutyCoach(field, title, record, save, job) {
   host.innerHTML = `<div class="row"><strong>Duty statement coach</strong><label><input type="checkbox" data-auto> Automatic draft</label></div>
  <small>When on, OpenAI receives your job title and duties after you pause${posting ? " plus an excerpt of this posting or duty statement" : ""}. Practice text and replies go when you ask for feedback or send an answer. Leave out private details.</small>
  <div role="status"></div><button data-retry hidden>Try again</button>
- <div data-first hidden><h3>Suggested duties</h3><p data-text></p><button data-use>Use AI draft</button>
- <h3>Why this wording works</h3><p data-why></p>
- <h3>${posting ? "How your experience fits this job" : "What a state reviewer can see"}</h3>
- <p data-gap></p><small>${posting ? "Based on an excerpt. Check the full posting." : "General writing guidance. Open a job copy for a posting comparison."}</small></div>
- <div data-next hidden><button data-own>I’ll try my own version</button>
- <div data-practice hidden><label>My version<textarea rows="5" spellcheck="true"></textarea><small></small></label>
- <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button></div></div>
- <div data-revision hidden><h3>Coach feedback</h3><p data-note></p><p data-update></p><button data-adopt>Use revision</button> <button data-copy>Edit revision</button></div>
+ <div data-first hidden><h3>Recommended version</h3><p data-text></p><small data-count></small>
+ <div class="choices"><button data-use>Use recommended version</button><button data-back hidden>Restore previous recommendation</button></div>
+ <div data-explain><b>Why this is stronger</b><p data-why></p></div>
+ <small>${posting ? "Compared with a posting excerpt. Verify the full posting." : "General writing guidance · No job posting selected"}</small></div>
+ <div data-message role="status"></div><button data-undo hidden>Undo application change</button>
+ <div data-next hidden>
+ <div data-talk><h3>What could make this stronger?</h3><p data-gap></p>
  <details hidden><summary>Earlier messages</summary><div></div></details>
  <label><span data-question></span><textarea rows="2" placeholder="Answer here or ask for a change"></textarea></label>
- <button data-send>Send answer</button></div>
- <div data-message role="status"></div><button data-undo hidden>Undo</button>`;
+ <button data-send>Update recommendation</button></div>
+ <div class="choices"><button data-more>Continue coaching</button><button data-own>Practice writing my own</button></div>
+ <div data-practice hidden><label>My practice version<textarea rows="5" spellcheck="true"></textarea><small></small></label>
+ <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button><button data-revert hidden>Undo corrections</button></div><p data-tip role="status"></p></div></div>`;
   const q = (k) => host.querySelector("[data-" + k + "]"),
     status = host.querySelector("[role=status]"),
     mine = host.querySelector("[data-practice] textarea"),
-    reply = host.querySelector("[data-next]>label textarea"),
+    reply = host.querySelector("[data-talk] textarea"),
     details = host.querySelector("details");
   let timer,
     active = false,
@@ -39,6 +40,16 @@ export function dutyCoach(field, title, record, save, job) {
     busy = false;
   const state = (record.dutyGuide ??= {});
   if (state.context !== context || state.current !== field.value) clear();
+  // Preserve existing work. Retire feedback written against the old rough notes.
+  if (state.first && !state.single) {
+    const latest = state.last?.draft ? state.last : state.first;
+    if (latest !== state.first) state.back = { draft: state.first.draft };
+    state.first = { draft: latest.draft };
+    delete state.last;
+    state.practice = false;
+    state.single = true;
+    save();
+  }
   function clear() {
     for (const key of Object.keys(state)) delete state[key];
     Object.assign(state, {
@@ -46,42 +57,63 @@ export function dutyCoach(field, title, record, save, job) {
       current: field.value,
       original: field.value,
       history: [],
+      single: true,
     });
     mine.value = reply.value = "";
   }
   function controls() {
     const valid = (v) =>
       v?.trim() && v.length <= field.maxLength && v !== field.value;
-    q("use").disabled = !valid(state.first?.draft);
+    q("use").disabled = busy || !valid(state.first?.draft);
     q("use").textContent =
       state.first?.draft === field.value
         ? "Already in your application"
-        : "Use AI draft";
-    q("apply").disabled = !valid(mine.value);
-    q("adopt").disabled = !valid(state.last?.draft);
+        : "Use recommended version";
+    q("apply").disabled = busy || !valid(mine.value);
+    q("back").disabled = q("more").disabled = q("own").disabled = busy;
+    q("undo").disabled = q("revert").disabled = busy;
     q("send").disabled = busy || !reply.value.trim();
     q("check").disabled = q("proof").disabled = busy || !mine.value.trim();
     mine.disabled = reply.disabled = busy;
-    showCount(host.querySelector("label small"), mine.value, field.maxLength);
+    showCount(
+      host.querySelector("[data-practice] small"),
+      mine.value,
+      field.maxLength,
+    );
   }
   function draw() {
-    const { first, last, history, practice, previous } = state;
+    const { first, history, practice, previous } = state;
     q("first").hidden = !first?.draft;
-    q("text").textContent = first?.draft || "";
+    const prior = new Set((state.back?.draft || "").toLowerCase().split(/\s+/));
+    q("text").innerHTML = (first?.draft || "")
+      .split(/(\s+)/)
+      .map((word) =>
+        state.back && word.trim() && !prior.has(word.toLowerCase())
+          ? "<mark>" + esc(word) + "</mark>"
+          : esc(word),
+      )
+      .join("");
     q("why").textContent = first?.feedback || "";
     q("gap").textContent = first?.gap || "";
     q("next").hidden = !first;
-    q("own").hidden = !!practice;
+    q("explain").hidden = !first?.feedback;
+    q("back").hidden = !state.back?.draft;
+
+    q("use").title = "Check the facts before applying";
+
+    showCount(q("count"), first?.draft || "", field.maxLength);
+    q("own").hidden = !first?.draft;
+    q("own").textContent = practice
+      ? "Close practice"
+      : "Practice writing my own";
     q("practice").hidden = !practice;
-    mine.value = state.mine ?? state.original;
-    q("revision").hidden = !last && !!first?.draft;
-    q("note").textContent = [last?.feedback, last?.gap]
-      .filter(Boolean)
-      .join(" ");
-    q("update").textContent = last?.draft || "";
-    q("copy").hidden = q("adopt").hidden = !last?.draft;
+    mine.value = state.mine ?? state.current;
+    q("talk").hidden =
+      !!practice || (!first?.question && !state.talking && !!first?.draft);
+    q("more").hidden = !q("talk").hidden;
+    q("gap").hidden = !first?.gap;
     q("question").textContent =
-      (last || first)?.question || "What would you like to add or change?";
+      first?.question || "What would you like to add or change?";
     details.hidden = !history.length;
     details.querySelector("div").innerHTML = history
       .map(
@@ -100,26 +132,43 @@ export function dutyCoach(field, title, record, save, job) {
     if (undo) delete state.previous;
     else state.previous = field.value;
     state.current = field.value = value;
+    state.practice = false;
     field.dispatchEvent(new Event("input", { bubbles: true }));
     q("message").textContent = undo
       ? "Previous wording restored."
-      : "Duties updated. Your drafts are still here.";
+      : "Duties updated in your application.";
     draw();
   }
   q("undo").onclick = () => apply(state.previous, true);
   q("use").onclick = () => apply(state.first.draft);
   q("apply").onclick = () => apply(mine.value);
-  q("adopt").onclick = () => apply(state.last.draft);
-  function practice(value) {
-    state.practice = true;
-    state.mine = value;
+  q("back").onclick = () => {
+    [state.first, state.back] = [state.back, state.first];
+    status.textContent =
+      "Recommendation restored. Your application is unchanged.";
     save();
     draw();
-    mine.focus();
-  }
-  q("own").onclick = () => practice(state.original);
-  q("copy").onclick = () => practice(state.last.draft);
+  };
+  q("own").onclick = () => {
+    state.practice = !state.practice;
+    state.mine ??= state.current;
+    draw();
+    if (state.practice) mine.focus();
+  };
+  q("more").onclick = () => {
+    state.practice = false;
+    state.talking = true;
+    draw();
+    reply.focus();
+  };
+  let beforeProof;
+  q("revert").onclick = () => {
+    mine.value = beforeProof;
+    mine.oninput();
+  };
   mine.oninput = () => {
+    q("tip").textContent = "";
+    q("revert").hidden = true;
     state.mine = mine.value;
     save();
     controls();
@@ -131,12 +180,10 @@ export function dutyCoach(field, title, record, save, job) {
     const id = ++serial,
       initial = mode === "draft",
       answer = follow ? reply.value.trim() : "";
-    const original = initial
-      ? state.original
-      : state.practice && mine.value.trim()
-        ? mine.value
-        : state.original;
-    const message = initial ? status : q("message");
+    const practicing = !initial && !follow;
+    const original = practicing ? mine.value : state.original;
+    const message = practicing ? q("tip") : status;
+    q("message").textContent = "";
     busy = true;
     controls();
     retry = () => send(mode, follow);
@@ -157,9 +204,9 @@ export function dutyCoach(field, title, record, save, job) {
           original,
           posting,
           answer,
-          draft: follow ? (state.last || state.first)?.draft || "" : "",
-          history:
-            mode === "review" ? "" : JSON.stringify(state.history).slice(-3000),
+          draft: follow ? state.first?.draft || "" : "",
+          practicing,
+          history: practicing ? "" : JSON.stringify(state.history).slice(-3000),
         }),
       });
       if (r.status === 401)
@@ -174,17 +221,38 @@ export function dutyCoach(field, title, record, save, job) {
         state.history.push({ question: q("question").textContent, answer });
         reply.value = "";
       }
-      if (!state.first?.draft) state.first = data;
-      else state.last = data;
-      message.textContent =
-        data.draft?.length > field.maxLength
-          ? "Over the limit. Ask for a shorter version."
-          : initial
-            ? "Check the facts before using this draft."
-            : "";
+      if (practicing) {
+        if (mode === "review" && data.draft && data.draft !== mine.value) {
+          beforeProof = mine.value;
+          state.mine = data.draft;
+          q("revert").hidden = false;
+        }
+        message.textContent = [data.feedback, data.question]
+          .filter(Boolean)
+          .join(" ");
+      } else {
+        if (
+          data.draft &&
+          state.first?.draft &&
+          data.draft !== state.first.draft
+        )
+          state.back = state.first;
+        if (!data.draft && state.first?.draft) data.draft = state.first.draft;
+        state.first = data;
+        state.talking = false;
+        message.textContent =
+          data.draft?.length > field.maxLength
+            ? "Over the limit. Ask for a shorter version."
+            : !data.draft
+              ? "One more detail will help."
+              : initial
+                ? "Check the facts before using this draft."
+                : "Recommendation updated. Your application is unchanged.";
+      }
       save();
       draw();
-      if (!initial) q("revision").scrollIntoView({ block: "nearest" });
+      if (follow) status.scrollIntoView({ block: "start" });
+      if (practicing) message.scrollIntoView({ block: "nearest" });
     } catch (e) {
       if (id !== serial) return;
       message.textContent =
@@ -233,6 +301,8 @@ export function dutyCoach(field, title, record, save, job) {
     busy = false;
     clear();
     save();
+    q("tip").textContent = "";
+    q("revert").hidden = true;
     q("message").textContent = "";
     q("retry").hidden = true;
     draw();

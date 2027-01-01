@@ -45,23 +45,31 @@ with sync_playwright() as p:
  mine=box.locator('[data-practice] textarea')
  mine.fill('i filed invoices')
  click('check')
- box.locator('[data-copy]').wait_for()
+ box.locator('[data-tip]').get_by_text('Review the wording.',exact=False).wait_for()
  assert calls[-1]['original']=='i filed invoices'
- click('copy')
+ assert mine.input_value()=='i filed invoices'
  click('proof')
- box.locator('[data-send]').wait_for()
- box.locator('[data-next]>label textarea').fill('Construction invoices')
- click('send')
- box.locator('summary').wait_for()
- assert calls[-1]['answer']=='Construction invoices'
+ box.locator('[data-revert]').wait_for()
+ assert mine.input_value()=='Filed invoices.'
  assert box.locator('[data-text]').inner_text()=='Filed documents.'
+ click('more')
+ box.locator('[data-talk] textarea').fill('Construction invoices')
+ click('send')
+ box.locator('[data-back]').wait_for()
+ assert calls[-1]['answer']=='Construction invoices' and calls[-1]['original']==old
+ assert box.locator('[data-text]').inner_text()=='Filed invoices.'
+ assert not mine.is_visible() and field.input_value()==old
+ click('back')
+ assert box.locator('[data-text]').inner_text()=='Filed documents.'
+ click('back')
+ click('own')
  click('apply')
  assert field.input_value()=='Filed invoices.'
  click('undo')
  assert field.input_value()==old
  t.reload()
  click('use')
- assert field.input_value()=='Filed documents.'
+ assert field.input_value()=='Filed invoices.'
  click('undo')
  assert field.input_value()==old and mine.input_value()=='Filed invoices.'
  assert t.evaluate("document.body.scrollWidth<=390")
@@ -80,7 +88,7 @@ with sync_playwright() as p:
  second=t.locator('[data-for=duties]').nth(1)
  second.scroll_into_view_if_needed()
  assert not second.locator('[data-first]').is_visible()
- assert t.locator('[data-for=duties]').first.locator('[data-text]').inner_text()=='Filed documents.'
+ assert t.locator('[data-for=duties]').first.locator('[data-text]').inner_text()=='Filed invoices.'
  print('Employer isolation PASS')
  t.unroute('**/api/coach')
  attempts=[]
@@ -97,3 +105,14 @@ with sync_playwright() as p:
  second.locator('[data-first]').wait_for()
  assert not t.locator('.record details[open]').count()
  print('Offline recovery and saved draft PASS')
+
+ t.evaluate('''()=>{
+ const k="shr-1-demo", s=JSON.parse(localStorage.getItem(k)),g=s.master.experience[0].dutyGuide;
+ delete g.single;g.practice=true;g.last={draft:"Reviewed invoices.",feedback:"Outdated feedback"};localStorage.setItem(k,JSON.stringify(s))
+ }''')
+ t.reload()
+ first=t.locator('[data-for=duties]').first
+ first.get_by_text("Reviewed invoices.",exact=True).wait_for()
+ assert 'Outdated feedback' not in first.inner_text() and not first.locator('[data-practice]').is_visible()
+ assert field.first.input_value()==old
+ print('Legacy migration PASS')

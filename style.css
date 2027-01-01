@@ -610,3 +610,10 @@ aside label {
 .dutyGuide p{margin:6px 0 12px}
 .dutyGuide [data-next]{margin-top:14px}
 .dutyGuide [data-next]>label{display:block;margin-top:18px}
+.dutyGuide .choices [data-use]{background:#076f63;color:white}
+.dutyGuide [data-text]{font-size:17px;line-height:1.6}
+.dutyGuide [data-talk],.dutyGuide [data-practice]{padding:14px 0;border-top:1px solid #b9ddd3}
+.dutyGuide [data-talk] label{display:block;margin:12px 0}
+.dutyGuide [data-talk] textarea{min-height:70px}
+.dutyGuide [role=status]{scroll-margin-top:75px}
+.dutyGuide mark{background:#d3f4e7;color:inherit;border-bottom:2px solid #3f9783}
