@@ -14,7 +14,7 @@ export function employmentAI(field, title, key) {
   const limit = field.maxLength,
     rows = key === "duties" ? 6 : 2;
   host.innerHTML = `<strong>Writing coach · ${key === "duties" ? "Duties" : "Reason for leaving"}</strong>
- <small>AI actions send your job title, wording and replies to OpenAI. Leave out private details.</small>
+ <small>AI actions send only your reason or clarification to OpenAI. Leave out private details.</small>
  <div class="choices"><button data-write>Write it for me</button><button data-coach>Coach me</button><button data-own>I’ll write it myself</button><button data-proof>Fix spelling &amp; grammar</button></div>
  <div role="status"></div><div data-result hidden>
  <div data-why role="note"></div><div class="grid">
@@ -24,7 +24,7 @@ export function employmentAI(field, title, key) {
  <div data-correction hidden><b>Grammar check</b><p></p><button data-copy>Copy corrections into my version</button></div></div>
  </div>
  <div data-dialog hidden><details hidden><summary>Earlier messages</summary><div></div></details>
- <label><span></span><textarea rows="2" placeholder="Answer or ask me to rewrite it another way"></textarea></label>
+ <label><span></span><textarea rows="2" placeholder="Type the reason for leaving here"></textarea></label>
  <button data-send-ai>Send answer</button></div>
  <button class="text" data-keep>Keep original</button></div>
  <button data-undo hidden>Undo</button>`;
@@ -153,12 +153,12 @@ export function employmentAI(field, title, key) {
         signal: AbortSignal.timeout(42000),
         body: JSON.stringify({
           field: key,
-          title: title.value,
+          title: "",
           mode,
-          original,
+          original: answer ? "" : original,
           answer,
-          draft: mode === "review" ? "" : suggestion,
-          history: mode === "review" ? "" : history,
+          draft: "",
+          history: "",
         }),
       });
       const data = await response.json();
@@ -178,23 +178,14 @@ export function employmentAI(field, title, key) {
       if (personal) {
         correction = draft || "";
         button("correction").hidden = false;
-        q("[data-correction] p").textContent = [
-          correction,
-          data.feedback,
-          data.question,
-        ]
+        q("[data-correction] p").textContent = [correction, data.feedback]
           .filter(Boolean)
           .join("\n");
         button("copy").hidden = !correction || correction === own.value;
         button("correction").scrollIntoView({ block: "nearest" });
         return;
       }
-      if (answer) {
-        history = (history + "\n" + JSON.stringify({ question, answer })).slice(
-          -4800,
-        );
-        reply.value = "";
-      }
+      if (answer) reply.value = "";
       if (question && answer) {
         q("details").hidden = false;
         q("details div").insertAdjacentHTML(
@@ -212,7 +203,8 @@ export function employmentAI(field, title, key) {
         personalize();
       }
       button("why").textContent = data.feedback || "";
-      ask(data.question);
+      if (draft) button("dialog").hidden = true;
+      else ask("What was the reason for leaving? A short phrase is enough.");
       button("result").scrollIntoView({ block: "start" });
     } catch {
       if (token === version)

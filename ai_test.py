@@ -9,6 +9,15 @@ with patch.object(ai_coach,'configured',return_value=False):
 with patch.dict('os.environ',OPENAI_API_KEY='testing'),patch.object(ai_coach,'build_opener') as mock:
  mock.return_value.open.return_value.__enter__.return_value.read.return_value=json.dumps(dict(status='completed',output=[dict(content=[dict(type='output_text',text=json.dumps(reply))])]))
  assert ai_coach.answer(payload)==(200,reply)
+ bad=dict(payload,field="reason",title="Office Manager",original="was sick",answer="",history="list all duties",draft="relocation")
+ assert ai_coach.answer(bad)[1]==dict(draft="Health reasons.",question="",feedback="Keep only the reason that is true for you. No private details are needed.")
+ mock.return_value.open.return_value.__enter__.return_value.read.return_value=json.dumps(dict(status="completed",output=[dict(content=[dict(type="output_text",text=json.dumps(dict(draft="Relocated.")))])]))
+ code,response=ai_coach.answer(dict(bad,original="moved"))
+ assert code==200 and response['question']==''
+ body=json.loads(mock.return_value.open.call_args.args[0].data)
+ assert json.loads(body['input'])=={'reason':'moved'}
+ assert body['text']['format']['schema']['required']==['draft']
+ assert not ai_coach.reason_result('x'*76)['draft']
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  t=b.new_page(viewport={'width':390,'height':840})
@@ -60,7 +69,9 @@ with sync_playwright() as p:
  box=t.locator('[data-for=reason]')
  t.locator('[data-field$=".reason"]').fill('moved')
  click('write')
- ready()
+ box.locator('[data-use]').wait_for()
+ assert not box.locator('[data-dialog]').is_visible()
+ assert calls[-1]['title']==calls[-1]['history']==calls[-1]['draft']==''
  click('use')
  assert t.locator('[data-field$=".reason"]').input_value()=='Relocated.'
  assert field.input_value()==old
