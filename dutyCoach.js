@@ -68,14 +68,15 @@ export function dutyCoach(field, title, record, save, job) {
  <small>These are writing options, not state ratings. ${posting ? "The coach sees an excerpt of this job posting." : "General guidance only. No job posting selected."}</small></div>
  <div data-message role="status"></div><button data-undo hidden>Undo application change</button>
  <div data-next hidden>
- <div data-talk><h3>${posting ? "Strengthen your duties for " + esc(job.title) : "Make your duties stronger"}</h3><p>${posting ? "We’ll connect your experience to the posting." : "For questions about a specific opening, <a href='#new'>add a job</a> and open Experience in its application."}</p><div class="choices"><button data-ask>Answer questions</button><button data-list>Add a quick list</button></div>
- <p data-listtip hidden>Short phrases are fine. Put one task on each line or separate them with commas. We’ll combine these with your original duties and any answers you’ve given.</p><div data-ready hidden class="card"><b>You have enough detail to write version 3.</b><p data-reasoning></p><button data-now>Write it now</button> <button data-continue>Keep answering questions</button></div><b data-number></b><p data-gap></p>
+ <div data-last hidden class="card"><h3>Anything important you forgot?</h3><label>Extra duties or details (optional)<textarea data-extra rows="3" placeholder="Add any tasks, tools or results you remembered. Short phrases are fine."></textarea></label><small data-extraCount></small><p>We’ll include your saved answers and this list. Your application stays unchanged until you choose a version.</p><button data-build>Write version 3 now</button> <button data-return>Back to questions</button></div>
+ <div data-talk><h3>${posting ? "Strengthen your duties for " + esc(job.title) : "Make your duties stronger"}</h3><p>${posting ? "We’ll connect your experience to the posting." : "For questions about a specific opening, <a href='#new'>add a job</a> and open Experience in its application."}</p><p><b>You can stop anytime.</b> After one answer or list item, choose Finish &amp; review. You can add anything you forgot before writing version 3.</p><small data-current></small><div class="choices"><button data-ask>Answer questions</button><button data-list>Add a quick list</button></div>
+ <p data-listtip hidden>Short phrases are fine. Put one task on each line or separate them with commas. We’ll combine these with your original duties and any answers you’ve given.</p><div data-ready hidden class="card"><b>You have enough detail to write version 3.</b><p data-reasoning></p><button data-now>Finish &amp; review</button> <button data-continue>Keep answering questions</button></div><b data-number></b><p data-gap></p>
  <details hidden><summary>Earlier messages</summary><div></div></details>
- <label data-entry><span data-question></span><textarea rows="2" placeholder="Answer here or ask for a change"></textarea></label>
+ <label data-entry><span data-question></span><textarea rows="2" placeholder="Answer here or ask for a change"></textarea><small data-replyCount></small></label>
  <p data-help role="status"></p><button data-send>Save answer &amp; ask next question</button> <button data-skip>Skip question</button> <button data-finish>Write version 3 with my answers</button></div>
  <div class="choices"><button data-more>Add duties or answer more questions</button><button data-own>Practice writing my own</button></div>
  <div data-practice hidden><label>My practice version<textarea rows="5" spellcheck="true"></textarea><small></small></label>
- <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button><button data-revert hidden>Undo corrections</button></div><p data-tip role="status"></p><div data-personal hidden><label><b data-prompt></b><input data-response placeholder="Type your answer here"></label><small>Your answer saves in this browser as you type. Updating your draft leaves the application unchanged.</small><button data-revise>Update my draft with this answer</button></div></div></div>`;
+ <div class="choices"><button data-apply>Use my version</button><button data-check>Coach my version</button><button data-proof>Fix spelling &amp; grammar</button><button data-revert hidden>Undo corrections</button></div><p data-tip role="status"></p><div data-personal hidden><label><b data-prompt></b><br>Your answer<textarea rows="3" data-response placeholder="Type your answer here"></textarea><small data-personCount></small></label><small>Your answer saves in this browser as you type. Updating your draft leaves the application unchanged.</small><button data-saveAnswer>Save answer</button> <span data-saved role="status"></span><button data-revise>Update my draft with this answer</button></div></div></div>`;
   const q = (k) => host.querySelector("[data-" + k + "]"),
     status = host.querySelector("[role=status]"),
     mine = host.querySelector("[data-practice] textarea"),
@@ -134,7 +135,13 @@ export function dutyCoach(field, title, record, save, job) {
     q("personal").hidden = !state.personalQuestion;
     q("prompt").textContent = state.personalQuestion || "";
     q("response").value = state.personalAnswer || "";
-    q("response").disabled = busy;
+    showCount(q("current"), field.value, field.maxLength);
+    q("current").prepend("Duties in your application · ");
+    showCount(q("replyCount"), reply.value);
+    showCount(q("personCount"), state.personalAnswer || "");
+    showCount(q("extraCount"), q("extra").value);
+    q("response").disabled = q("extra").disabled = q("return").disabled = busy;
+    q("saveAnswer").disabled = busy || !state.personalAnswer?.trim();
     q("revise").disabled =
       busy || !hasDetail(state.personalAnswer || "") || !mine.value.trim();
     const recommended = !list && !!state.ready;
@@ -163,17 +170,20 @@ export function dutyCoach(field, title, record, save, job) {
     q("send").textContent = list
       ? "Save list"
       : "Save answer and ask next question";
-    q("finish").textContent = "Write version 3";
+    q("finish").textContent = "Finish & review";
     q("skip").disabled = busy || !!reply.value.trim();
     const answered =
       state.history.some((x) => !x.skipped && hasDetail(x.answer)) ||
       hasDetail(state.notes || "") ||
       hasDetail(state.response || "");
-    q("now").disabled = q("finish").disabled = busy || !answered;
+    q("build").disabled =
+      q("now").disabled =
+      q("finish").disabled =
+        busy || !answered;
     q("help").textContent = answered
       ? list
-        ? "Write version 3 now or select Answer questions for more help."
-        : "Write version 3 anytime, or save your answer to check whether more detail would help."
+        ? "Choose Finish & review or select Answer questions for more help."
+        : "Choose Finish & review anytime, or save your answer to check whether more detail would help."
       : "Add a duty or answer a question to unlock version 3.";
     q("send").disabled = busy || !hasDetail(reply.value);
     q("check").disabled = q("proof").disabled = busy || !mine.value.trim();
@@ -184,7 +194,13 @@ export function dutyCoach(field, title, record, save, job) {
       field.maxLength,
     );
   }
+  function closeLast() {
+    q("last").hidden = true;
+    q("talk").hidden = false;
+    q("own").disabled = false;
+  }
   function draw() {
+    closeLast();
     const { first, history, practice, previous } = state;
     q("first").hidden = !first?.draft;
     q("original").textContent = state.original;
@@ -237,6 +253,7 @@ export function dutyCoach(field, title, record, save, job) {
       ? "Close practice"
       : "Practice writing my own";
     q("practice").hidden = !practice;
+    q("saved").textContent = "";
     q("tip").textContent = state.personalTip || "";
     mine.value = state.mine ?? state.current;
     q("talk").hidden = !!practice || (!state.talking && detailed);
@@ -329,9 +346,16 @@ export function dutyCoach(field, title, record, save, job) {
   reply.value = (state.listMode ? state.notes : state.response) || "";
   q("response").oninput = () => {
     state.personalAnswer = q("response").value;
+    q("saved").textContent = "";
+    showCount(q("personCount"), state.personalAnswer);
+    q("saveAnswer").disabled = !state.personalAnswer.trim();
     save();
     q("revise").disabled =
       !hasDetail(state.personalAnswer) || !mine.value.trim();
+  };
+  q("saveAnswer").onclick = () => {
+    save();
+    q("saved").textContent = "Saved in this browser.";
   };
   q("revise").onclick = () => send("coach", false, "revise");
   reply.oninput = () => {
@@ -518,12 +542,35 @@ export function dutyCoach(field, title, record, save, job) {
     draw();
     reply.focus();
   };
-  q("now").onclick = q("finish").onclick = () => send("coach", true, "finish");
+  q("now").onclick = q("finish").onclick = () => {
+    q("extra").value = state.notes || "";
+    q("talk").hidden = true;
+    q("last").hidden = false;
+    q("own").disabled = true;
+    showCount(q("extraCount"), q("extra").value);
+    q("extra").focus();
+  };
+  q("extra").oninput = () => {
+    state.notes = q("extra").value;
+    if (state.listMode) reply.value = state.notes;
+    save();
+    controls();
+    q("own").disabled = true;
+  };
+  q("return").onclick = () => {
+    state.ready = "";
+    closeLast();
+    selectPath(false);
+  };
+  q("build").onclick = () => {
+    closeLast();
+    send("coach", true, "finish");
+  };
   q("send").onclick = () => {
     if (!state.listMode) return send("coach", true);
     save();
     q("help").textContent =
-      "List saved in this browser. Choose Write version 3 when ready.";
+      "List saved in this browser. Choose Finish & review when ready.";
   };
   function schedule() {
     clearTimeout(timer);

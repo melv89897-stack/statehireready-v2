@@ -43,7 +43,7 @@ with sync_playwright() as p:
  assert calls[0]['original']==old and calls[0]['guided'] and len(calls)==1
  assert box.locator('[data-gap]').inner_text()=='Identify the type of record.'
  click('own')
- mine=box.locator('[data-practice] textarea')
+ mine=box.locator('[data-practice] textarea:not([data-response])')
  mine.fill('i filed invoices')
  click('check')
  box.locator('[data-tip]').get_by_text('Review the wording.',exact=False).wait_for()
@@ -56,6 +56,7 @@ with sync_playwright() as p:
  click('more')
  box.locator('[data-talk] textarea').fill('Construction invoices')
  click('finish')
+ click('build')
  box.locator('[data-base]').wait_for()
  assert calls[-1]['answer']=='Construction invoices' and calls[-1]['original']==old
  assert box.locator('[data-text]').inner_text()=='Filed invoices.'

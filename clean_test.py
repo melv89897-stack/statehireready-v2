@@ -35,6 +35,7 @@ with sync_playwright() as p:
  assert not box.locator('[data-base]').is_visible()
  box.locator('[data-talk] textarea').fill('Excel')
  click('finish')
+ click('build')
  box.locator('[data-base]').wait_for()
  assert f.input_value()=='Filed documents.'
  click('use')
@@ -71,6 +72,7 @@ with sync_playwright() as p:
  box.get_by_text('Which program?',exact=True).wait_for()
  box.locator('[data-talk] textarea').fill('Excel')
  click('finish')
+ click('build')
  notes=box.locator('[data-evidence]')
  notes.get_by_text('“Organize invoice files.”',exact=True).wait_for()
  assert '“Filed invoices.”' in notes.inner_text()
@@ -98,6 +100,7 @@ with sync_playwright() as p:
  click('list')
  assert box.locator('[data-talk] textarea').input_value()=='restocked supplies'
  click('finish')
+ click('build')
  box.locator('[data-base]').wait_for()
  click('use')
  assert f.input_value()=='Filed documents and restocked supplies.'
@@ -111,11 +114,13 @@ with sync_playwright() as p:
  click('own')
  click('check')
  box.locator('[data-response]').fill('tax forms')
+ click('saveAnswer')
+ assert 'Saved' in box.locator('[data-saved]').inner_text()
  t.reload()
  assert box.locator('[data-response]').input_value()=='tax forms'
  click('revise')
  box.locator('[data-revert]').wait_for()
- assert box.locator('[data-practice] textarea').input_value()=='Filed tax forms.'
+ assert box.locator('[data-practice] textarea:not([data-response])').input_value()=='Filed tax forms.'
  assert f.input_value()=='Filed documents and restocked supplies.'
  click('more')
  click('list')
@@ -132,3 +137,12 @@ with sync_playwright() as p:
  box.get_by_text('Question 6',exact=True).wait_for()
  assert box.locator('[data-finish]').is_enabled()
  print('Personal reply, list and adaptive interview PASS')
+
+ click('finish')
+ box.locator('[data-extra]').fill('Answered calls')
+ assert '2 words' in box.locator('[data-extraCount]').inner_text()
+ click('return')
+ assert box.locator('[data-question]').is_visible()
+ click('finish')
+ assert box.locator('[data-extra]').input_value()=='Answered calls'
+ print('Final notes and return PASS')
