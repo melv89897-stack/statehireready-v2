@@ -69,9 +69,9 @@ export function dutyCoach(field, title, record, save, job) {
  <div data-message role="status"></div><button data-undo hidden>Undo application change</button>
  <div data-next hidden>
  <div data-talk><h3>${posting ? "Strengthen your duties for " + esc(job.title) : "Make your duties stronger"}</h3><p>${posting ? "We’ll connect your experience to the posting." : "For questions about a specific opening, <a href='#new'>add a job</a> and open Experience in its application."}</p><div class="choices"><button data-ask>Answer questions</button><button data-list>Add a quick list</button></div>
- <p data-listtip hidden>Short phrases are fine. Put one task on each line or separate them with commas. We’ll combine these with your original duties and any answers you’ve given.</p><b data-number></b><p data-gap></p>
+ <p data-listtip hidden>Short phrases are fine. Put one task on each line or separate them with commas. We’ll combine these with your original duties and any answers you’ve given.</p><div data-ready hidden class="card"><b>You have enough detail to write version 3.</b><p data-reasoning></p><button data-now>Write it now</button> <button data-continue>Keep answering questions</button></div><b data-number></b><p data-gap></p>
  <details hidden><summary>Earlier messages</summary><div></div></details>
- <label><span data-question></span><textarea rows="2" placeholder="Answer here or ask for a change"></textarea></label>
+ <label data-entry><span data-question></span><textarea rows="2" placeholder="Answer here or ask for a change"></textarea></label>
  <p data-help role="status"></p><button data-send>Save answer &amp; ask next question</button> <button data-skip>Skip question</button> <button data-finish>Write version 3 with my answers</button></div>
  <div class="choices"><button data-more>Add duties or answer more questions</button><button data-own>Practice writing my own</button></div>
  <div data-practice hidden><label>My practice version<textarea rows="5" spellcheck="true"></textarea><small></small></label>
@@ -137,16 +137,21 @@ export function dutyCoach(field, title, record, save, job) {
     q("response").disabled = busy;
     q("revise").disabled =
       busy || !hasDetail(state.personalAnswer || "") || !mine.value.trim();
-    const last =
-      state.history.filter((x) => x.question !== "What else did you do?")
-        .length >= 3;
-    q("send").hidden = !list && last;
-    q("skip").hidden = list || last;
+    const recommended = !list && !!state.ready;
+    q("ready").hidden = !recommended;
+    q("reasoning").textContent = state.ready || "";
+    q("entry").hidden =
+      q("send").hidden =
+      q("finish").hidden =
+      q("help").hidden =
+        recommended;
+    q("skip").hidden = list || recommended;
+    q("continue").disabled = busy;
     q("ask").disabled = q("list").disabled = busy;
     q("ask").setAttribute("aria-pressed", String(!list));
     q("list").setAttribute("aria-pressed", String(list));
     q("listtip").hidden = !list;
-    q("number").hidden = list;
+    q("number").hidden = list || recommended;
     q("question").textContent = list
       ? "What else did you do?"
       : state.first?.question ||
@@ -164,13 +169,11 @@ export function dutyCoach(field, title, record, save, job) {
       state.history.some((x) => !x.skipped && hasDetail(x.answer)) ||
       hasDetail(state.notes || "") ||
       hasDetail(state.response || "");
-    q("finish").disabled = busy || !answered;
+    q("now").disabled = q("finish").disabled = busy || !answered;
     q("help").textContent = answered
       ? list
         ? "Write version 3 now or select Answer questions for more help."
-        : last
-          ? "Last question. Choose Write version 3 when ready."
-          : "You can finish early with Write version 3."
+        : "Write version 3 anytime, or save your answer to check whether more detail would help."
       : "Add a duty or answer a question to unlock version 3.";
     q("send").disabled = busy || !hasDetail(reply.value);
     q("check").disabled = q("proof").disabled = busy || !mine.value.trim();
@@ -241,12 +244,8 @@ export function dutyCoach(field, title, record, save, job) {
     q("gap").hidden = !!first?.draft || !first?.gap;
     q("number").textContent =
       "Question " +
-      Math.min(
-        4,
-        history.filter((x) => x.question !== "What else did you do?").length +
-          1,
-      ) +
-      " of 4";
+      (history.filter((x) => x.question !== "What else did you do?").length +
+        1);
     q("question").textContent =
       first?.question ||
       "Think of one task you listed. How did you do it, step by step?";
@@ -428,6 +427,11 @@ export function dutyCoach(field, title, record, save, job) {
         reply.value = "";
       }
       if (follow && action !== "finish" && data.question) {
+        state.ready =
+          data.readiness === "ready" &&
+          state.history.some((x) => !x.skipped && hasDetail(x.answer))
+            ? data.reason || "You can keep adding details if you remember more."
+            : "";
         state.first.question = data.question;
         state.talking = true;
         status.textContent =
@@ -473,6 +477,7 @@ export function dutyCoach(field, title, record, save, job) {
         }
         if (follow && state.first?.draft && !state.base)
           state.base = state.first.draft;
+        state.ready = "";
         state.first = data;
         state.talking = follow && !!data.question;
         message.textContent =
@@ -507,7 +512,13 @@ export function dutyCoach(field, title, record, save, job) {
   q("check").onclick = () => send("coach");
   q("proof").onclick = () => send("review");
   q("skip").onclick = () => send("coach", true, "skip");
-  q("finish").onclick = () => send("coach", true, "finish");
+  q("continue").onclick = () => {
+    state.ready = "";
+    save();
+    draw();
+    reply.focus();
+  };
+  q("now").onclick = q("finish").onclick = () => send("coach", true, "finish");
   q("send").onclick = () => {
     if (!state.listMode) return send("coach", true);
     save();

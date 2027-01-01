@@ -104,7 +104,7 @@ with sync_playwright() as p:
  print('Quick list PASS')
  def flow(r):
   d=r.request.post_data_json
-  if d['interview']=='next':return r.fulfill(json=dict(question='Next task?'))
+  if d['interview']=='next':return r.fulfill(json=dict(question='Next task?',readiness='ready' if d['answer']=='work 5' else 'continue',reason='Your examples cover the tasks.'))
   assert d['practicing']
   r.fulfill(json=dict(draft='Filed tax forms.',question='' if d['answer'] else 'What forms?',feedback='Name the forms.'))
  t.route('**/api/coach',flow)
@@ -123,10 +123,12 @@ with sync_playwright() as p:
  click('send')
  assert box.locator('[data-listtip]').is_visible()
  click('ask')
- for i in range(1,4):
+ for i in range(1,6):
   box.locator('[data-talk] textarea').fill('work '+str(i))
   click('send')
-  box.get_by_text('Question '+str(i+1)+' of 4',exact=True).wait_for()
- assert not box.locator('[data-send]').is_visible()
+  if i<5:box.get_by_text('Question '+str(i+1),exact=True).wait_for()
+ box.locator('[data-now]').wait_for()
+ click('continue')
+ box.get_by_text('Question 6',exact=True).wait_for()
  assert box.locator('[data-finish]').is_enabled()
- print('Personal reply, list and interview limit PASS')
+ print('Personal reply, list and adaptive interview PASS')
