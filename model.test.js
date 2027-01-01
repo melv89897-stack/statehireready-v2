@@ -20,3 +20,13 @@ test("A master and two drafts keep independent records after reload", () => {
 });
 test("counts full months", () =>
   assert.equal(duration("2000-01-09", "2003-04-04"), "3 yr 2 mo"));
+
+test("Job ordering stays in permitted copies only", () => {
+  const master = {experience:[{duties:"Answered calls. Reviewed invoices in Excel."}]};
+  const job = {policy:"Assistance allowed", duty:"Review invoices in Excel."};
+  const row = copyJob(master,job).profile.experience[0];
+  assert.equal(row.duties,"Reviewed invoices in Excel. Answered calls.");
+  assert.equal(row.jobOrder.original,master.experience[0].duties);
+  job.extra="Do not use AI.";
+  assert.deepEqual(copyJob(master,job).profile,master);
+});

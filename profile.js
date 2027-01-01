@@ -1,3 +1,4 @@
+import { guidance, choices } from "./jobGuide.js";
 import { courses } from "./education.js";
 import { restricted } from "./analysis.js";
 import { esc, fields, bind, link, icon } from "./ui.js";
@@ -82,6 +83,7 @@ export function profile({ s, main, page, id, save, render }) {
       )
       .join("") +
     "</nav>";
+  if (step === 2) main.innerHTML += guidance(job, id);
   if (step === 3) {
     main.innerHTML +=
       "<section><h2>STD 678 worksheet</h2><p>Review against the official CalCareers form before submitting.</p>" +
@@ -117,11 +119,14 @@ export function profile({ s, main, page, id, save, render }) {
     main.querySelectorAll(".record").forEach((el, i) => {
       if (step !== 2) return;
       const r = m.experience[i];
-      el.querySelector(".duration").textContent = "Time worked · " + duration(
-        r.from,
-        r.to || new Date().toISOString().slice(0, 10),
-      );
+      el.querySelector(".duration").textContent =
+        "Time worked · " +
+        duration(r.from, r.to || new Date().toISOString().slice(0, 10));
     });
+  if (step === 2 && job)
+    main
+      .querySelectorAll(".record")
+      .forEach((el, i) => choices(el, m.experience[i], job));
   bind(m, () => {
     save();
     refresh();

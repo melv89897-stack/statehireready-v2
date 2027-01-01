@@ -1,3 +1,4 @@
+import { rank, restricted } from "./analysis.js";
 export function blank() {
   return {
     master: { education: [], experience: [], step: 0 },
@@ -8,7 +9,19 @@ export function blank() {
 }
 export function copyJob(master, details) {
   const profile = structuredClone(master);
-  for (const row of profile.experience || []) delete row.dutyGuide;
+  for (const row of profile.experience || []) {
+    delete row.dutyGuide;
+    if (
+      row.duties &&
+      details.policy === "Assistance allowed" &&
+      !restricted(details)
+    ) {
+      const original = row.duties;
+      const tailored = rank(details, original);
+      row.jobOrder = { original, tailored };
+      row.duties = tailored;
+    }
+  }
   return {
     ...details,
     profile,

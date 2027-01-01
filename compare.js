@@ -1,3 +1,4 @@
+import { guidance } from "./jobGuide.js";
 import { esc, link } from "./ui.js";
 import { rank, matches, restricted } from "./analysis.js";
 export function compare({ main, j, s, id, save }) {
@@ -9,6 +10,7 @@ export function compare({ main, j, s, id, save }) {
   main.innerHTML =
     link("job/" + id, "← Application dashboard", "text") +
     "<h1>Job match review</h1><p>Shared terms are leads for your review. They cannot establish a qualification. Changes apply to this job only.</p>";
+  main.innerHTML += guidance(j, id);
   const all = matches(j),
     evidence = [
       ...m.experience.map((r) => r.duties),
