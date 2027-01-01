@@ -26,7 +26,9 @@ with sync_playwright() as p:
  assert f.input_value()=='did filing'
  click('use')
  assert f.input_value()=='Filed documents.'
- click('more')
+ assert box.locator('[data-finish]').is_disabled()
+ box.locator('[data-talk] textarea').fill('N/A')
+ assert box.locator('[data-finish]').is_disabled()
  box.locator('[data-talk] textarea').fill('invoices')
  click('send')
  box.get_by_text('Which program?',exact=True).wait_for()
@@ -61,7 +63,9 @@ with sync_playwright() as p:
  box.locator('[data-review]').wait_for()
  f.fill('did filing')
  click('review')
- click('more')
+ assert box.locator('[data-finish]').is_disabled()
+ box.locator('[data-talk] textarea').fill('N/A')
+ assert box.locator('[data-finish]').is_disabled()
  box.locator('[data-talk] textarea').fill('invoices')
  click('send')
  box.get_by_text('Which program?',exact=True).wait_for()
