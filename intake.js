@@ -1,3 +1,4 @@
+import { sections } from "./postingFields.js";
 import { summary } from "./jobChecklist.js";
 import { requirements } from "./postingReview.js";
 import { prepareDrafts, postingFor } from "./jobDraft.js";
@@ -60,11 +61,14 @@ export function intake({ main, j, s, save, go, id, fresh }) {
     (fresh ? "Add a job" : "Review job sources") +
     "</h1>" +
     "<section><h2>1. Start with the posting</h2><p>Paste a public CalCareers link or JC number below. You can also paste the full posting or upload its PDF.</p>" +
-    fields(draft, [["url", "Public posting link or JC number", "text"]]) +
-    '<button id="read">Read posting and links</button><p role="status"></p><aside><b>What to bring from CalCareers</b><p>Include the JC number, department, classification, pay, deadline, special requirements and application package list. Open the duty statement and any separate SOQ or supplemental questions. Copy all prompts and formatting rules into the boxes below if they were missed. Include the exam bulletin, class specification and any testing or license instructions. Leave personal records out.</p></aside><div id="brief"></div><details><summary>Source links and reading status</summary><div id="links"></div></details>' +
+    fields(draft, [
+      ["url", "Public posting link, JC number or paste a full posting", "text"],
+    ]) +
+    '<button id="read">Read posting and links</button><p role="status"></p><aside><b>What to bring from CalCareers</b><p>Include the JC number, department, classification, pay, deadline, special requirements and application package list. Open the duty statement and any separate SOQ or supplemental questions. Copy all prompts and formatting rules into the boxes below if they were missed. Include the exam bulletin, class specification and any testing or license instructions. Leave personal records out.</p></aside><details><summary>Source links and reading status</summary><div id="links"></div></details>' +
     [
       ["requirements", "Full job posting"],
-      ["duty", "2. Duty statement"],
+      ["duty", "2. Duties from the posting or duty statement"],
+      ["soqInstructions", "SOQ instructions and questions"],
       ["extra", "3. Linked instructions, classification and other documents"],
     ]
       .map(
@@ -76,7 +80,8 @@ export function intake({ main, j, s, save, go, id, fresh }) {
           '" type="file" accept=".pdf,.txt" data-load="' +
           k +
           '">' +
-          fields(draft, [[k, "Paste or check extracted text", "area"]]),
+          fields(draft, [[k, "Paste or check extracted text", "area"]]) +
+          (k === "requirements" ? '<div id="brief"></div>' : ""),
       )
       .join("") +
     '<button id="scan">Find requirements</button></section><section><h2>4. Confirm the details</h2><p>Check suggested fields against the posting. Missing instructions stay unresolved.</p><div class="grid">' +
@@ -115,7 +120,18 @@ export function intake({ main, j, s, save, go, id, fresh }) {
   }
   const suggested = {};
   function scan() {
-    const suggestions = requirements(draft);
+    const extracted = sections(draft.requirements || "");
+    const linked = sections(draft.extra || "");
+    for (const k of ["duty", "soqInstructions"]) {
+      if (!draft[k] || draft[k] === suggested[k]) {
+        const value = linked[k] || extracted[k];
+        suggested[k] = value;
+        if (draft[k] !== value) set(k, value);
+      }
+    }
+    const raw = { ...draft };
+    for (const k of Object.keys(docs)) delete raw[k + "Need"];
+    const suggestions = requirements(raw);
     for (const { key, status } of suggestions) {
       if (!Object.hasOwn(docs, key)) continue;
       const field = key + "Need";
@@ -136,15 +152,35 @@ export function intake({ main, j, s, save, go, id, fresh }) {
         suggested[k] = v || "";
       }
     q("#brief").innerHTML = sources(draft).trim()
-      ? summary(draft) +
+      ? "<h2>Job checklist preview</h2><p>" +
+        esc(
+          [
+            draft.code || "JC number missing",
+            draft.agency || "Department missing",
+            draft.title || "Working title missing",
+          ].join(" · "),
+        ) +
+        "</p>" +
+        "<p>" +
+        (draft.duty
+          ? "Duties found. Check the separate duty statement for more detail."
+          : "Duties missing. Add the duty statement below.") +
+        " " +
+        (draft.soqInstructions
+          ? "Review the SOQ box below for all questions and formatting rules."
+          : "No SOQ text found. Check the posting and attachments.") +
+        "</p>" +
         "<h3>Requirements found</h3><p>Confirm each item below. Create a job copy to track completion.</p>" +
         suggestions
-          .filter((x) => x.hits.length)
+          .filter(
+            (x) =>
+              x.hits.length ||
+              x.key === "application" ||
+              x.key === "eligibility",
+          )
           .map((x) => "<p>" + esc(x.label) + " · " + esc(x.status) + "</p>")
           .join("") +
-        (!draft.duty
-          ? "<p><b>Duty statement missing.</b> Paste it below or upload the PDF.</p>"
-          : "")
+        summary(draft)
       : "";
     q("#signals").innerHTML =
       "<h3>Instructions to verify</h3>" +
@@ -174,11 +210,12 @@ export function intake({ main, j, s, save, go, id, fresh }) {
       .join("");
   }
   scan();
-  for (const key of ["requirements", "duty", "extra"]) {
+  for (const key of ["requirements", "duty", "extra", "soqInstructions"]) {
     q('[data-field="' + key + '"]').addEventListener("input", () => {
+      if (key !== "requirements") suggested[key] = undefined;
       scan();
       msg.textContent =
-        "Updated the job summary and requirements above the posting.";
+        "Updated the job summary and requirements below the posting.";
     });
   }
   q("#scan").onclick = () => {
@@ -299,6 +336,29 @@ export function intake({ main, j, s, save, go, id, fresh }) {
     });
   const urlBox = q('[data-field="url"]');
   let scheduled;
+  urlBox.addEventListener("paste", (e) => {
+    const text = e.clipboardData?.getData("text/plain")?.trim();
+    if (
+      !text ||
+      !/\n|job description and duties|job posting:|working title:/i.test(text)
+    )
+      return;
+    e.preventDefault();
+    clearTimeout(scheduled);
+    if (
+      draft.requirements &&
+      !confirm(
+        "Replace the full posting? Check separately added documents before saving.",
+      )
+    )
+      return;
+    set("url", "");
+    set("requirements", text);
+    scan();
+    msg.textContent =
+      "Posting added. Check the details and requirements below.";
+    q("#brief").scrollIntoView();
+  });
   urlBox.addEventListener("input", () => {
     clearTimeout(scheduled);
     const input = urlBox.value.trim();
@@ -329,6 +389,12 @@ export function intake({ main, j, s, save, go, id, fresh }) {
     if (!draft.title?.trim()) return alert("Enter a working title.");
     const auto = q("#draftAI").checked;
     if (!fresh && postingFor(draft) !== postingFor(j)) delete j.draftProgress;
+    if (
+      draft.soqGuide &&
+      draft.soqGuide.prompts === j.soqInstructions &&
+      draft.soqInstructions !== j.soqInstructions
+    )
+      draft.soqGuide.prompts = draft.soqInstructions;
     if (fresh || auto) draft.manualDrafts = !auto;
     if (fresh)
       s.jobs.unshift(copyJob(s.master, { ...draft, resume: s.resume }));

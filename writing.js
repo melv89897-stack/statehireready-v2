@@ -24,7 +24,13 @@ export function writing({ main, s, j, id, save }, key) {
     link("job/" + id, "← Application dashboard", "text") +
     "<h1>" +
     title +
-    "</h1><section><details><summary>Original instructions and possible questions</summary>" +
+    "</h1><section>" +
+    (key === "soq" && j.soqInstructions
+      ? "<h3>SOQ instructions from this job</h3><p style='white-space:pre-wrap'>" +
+        esc(j.soqInstructions) +
+        "</p>"
+      : "") +
+    "<details><summary>Original instructions and possible questions</summary>" +
     prompts.map((x) => "<p>" + esc(x) + "</p>").join("") +
     "<p>" +
     esc(sources(j)) +

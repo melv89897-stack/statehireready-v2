@@ -14,7 +14,7 @@ export function soqCoach({ j, help, get, set, save, mode }) {
       ),
     )
     .join("\n");
-  state.prompts ??= possible;
+  state.prompts ??= j.soqInstructions || possible;
   help.innerHTML = `<aside class="coach"><h3>Build your SOQ for ${esc(j.title)}</h3>
  <label>Check the exact questions and formatting instructions<textarea rows="5" data-prompts placeholder="Paste the SOQ instructions, including all numbered questions.">${esc(state.prompts)}</textarea></label>
  <p>Check these suggested lines against the posting and attachments. Remove unrelated lines. OpenAI receives these instructions, job excerpts, work duties, courses, your draft and answers when you request help.</p>

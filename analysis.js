@@ -1,26 +1,36 @@
 import { answerCounts } from "./questionCheck.js";
 import { wordCount } from "./counts.js";
 export const sources = (j) =>
-  [j.requirements, j.duty, j.extra].filter(Boolean).join("\n");
+  [j.requirements, j.duty, j.extra, j.soqInstructions]
+    .filter(Boolean)
+    .join("\n");
 export function detect(t) {
+  t = t
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join("\n");
   const d = t.match(
-    /final fil(?:ing|e) date\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i,
+    /(?:final filing date|filing deadline)\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i,
   );
+  const jc = t.match(
+    /\b(?:job control(?: number)?|job code|JC)\s*[:#–—-]?\s*(?:JC\s*[-–—]?\s*)?(\d{5,7})\b/i,
+  );
+  const prev = jc && t.slice(0, jc.index).trim().split("\n").at(-1);
   return {
     title:
-      t.match(/working title:\s*([^\n]+)/i)?.[1]?.trim() ||
-      t
-        .match(/job posting:\s*([^\n]+)|JC-\d+\s*[-–]\s*([^\n]+)/i)
-        ?.slice(1)
-        .find(Boolean)
-        ?.trim(),
-    code: t
-      .match(/JC[- ]\d+/i)?.[0]
-      .toUpperCase()
-      .replace(" ", "-"),
+      t.match(/working title\s*:\s*([^\n]+)/i)?.[1] ||
+      t.match(/job (?:posting|title):\s*([^\n]+)/i)?.[1] ||
+      t.match(/JC[- ]*\d+\s*[-–]\s*([^\n]+)/i)?.[1],
+    code: jc && "JC-" + jc[1],
     agency:
-      t.match(/(?:^|\n)([^\n]+)\nJC[- ]\d+/i)?.[1] ||
-      t.match(/(?:^|\n)(Department of [^\n]+)/i)?.[1],
+      t.match(
+        /^(?:hiring )?(?:department(?: name)?|agency)\s*:\s*([^\n]+)/im,
+      )?.[1] ||
+      t.match(/^(?:California )?Department of [^\n]+/im)?.[0] ||
+      (prev && !/:|job control|job posting|job code/i.test(prev)
+        ? prev
+        : undefined),
     classification:
       t.match(/classification:\s*([^\n]+)/i)?.[1] ||
       t

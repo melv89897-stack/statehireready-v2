@@ -73,6 +73,7 @@ export function requirements(j) {
   for (const [name, text] of [
     ["Posting", j.requirements],
     ["Linked material", j.extra],
+    ["SOQ instructions", j.soqInstructions],
     ["Duty statement", j.duty],
   ]) {
     let packageSection = false;
