@@ -69,6 +69,7 @@ export function intake({ main, j, s, save, go, id, fresh }) {
       ["requirements", "Full job posting"],
       ["duty", "2. Duties from the posting or duty statement"],
       ["soqInstructions", "SOQ instructions and questions"],
+      ["supplementInstructions", "Supplemental questionnaire or application"],
       ["extra", "3. Linked instructions, classification and other documents"],
     ]
       .map(
@@ -170,6 +171,9 @@ export function intake({ main, j, s, save, go, id, fresh }) {
           ? "Review the SOQ box below for all questions and formatting rules."
           : "No SOQ text found. Check the posting and attachments.") +
         "</p>" +
+        (draft.supplementInstructions
+          ? "<p>Supplemental form found. Check the original attachment for checkboxes and required formatting.</p>"
+          : "") +
         "<h3>Requirements found</h3><p>Confirm each item below. Create a job copy to track completion.</p>" +
         suggestions
           .filter(
@@ -210,7 +214,13 @@ export function intake({ main, j, s, save, go, id, fresh }) {
       .join("");
   }
   scan();
-  for (const key of ["requirements", "duty", "extra", "soqInstructions"]) {
+  for (const key of [
+    "requirements",
+    "duty",
+    "extra",
+    "soqInstructions",
+    "supplementInstructions",
+  ]) {
     q('[data-field="' + key + '"]').addEventListener("input", () => {
       if (key !== "requirements") suggested[key] = undefined;
       scan();
@@ -327,7 +337,13 @@ export function intake({ main, j, s, save, go, id, fresh }) {
       results.forEach((item, i) => {
         const [url, name] = todo[i];
         if (item.status !== "fulfilled" || draft.loaded?.includes(url)) return;
-        const k = /duty/i.test(name) ? "duty" : "extra";
+        const k = /duty/i.test(name)
+          ? "duty"
+          : /supplement/i.test(name)
+            ? "supplementInstructions"
+            : "extra";
+        if (k === "supplementInstructions")
+          (draft.supplementLinks ??= []).push(url);
         if (k === "duty") draft.dutyLinks = [...(draft.dutyLinks || []), url];
         set(k, [draft[k], name, item.value.text].filter(Boolean).join("\n"));
         remember(item.value.links);

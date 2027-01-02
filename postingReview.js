@@ -74,6 +74,7 @@ export function requirements(j) {
     ["Posting", j.requirements],
     ["Linked material", j.extra],
     ["SOQ instructions", j.soqInstructions],
+    ["Supplemental form", j.supplementInstructions],
     ["Duty statement", j.duty],
   ]) {
     let packageSection = false;
@@ -91,7 +92,10 @@ export function requirements(j) {
   }
   return checks.map(([key, label, re]) => {
     const hits = rows
-      .filter((r) => re.test(r.line))
+      .filter(
+        (r) =>
+          !(key === "soq" && r.name === "Supplemental form") && re.test(r.line),
+      )
       .map((r) => {
         const l = r.line;
         const status =

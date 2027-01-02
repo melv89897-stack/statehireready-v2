@@ -2,7 +2,7 @@ import { missingAnswers } from "./questionCheck.js";
 import { answerCounts } from "./questionCheck.js";
 import { wordCount } from "./counts.js";
 export const sources = (j) =>
-  [j.requirements, j.duty, j.extra, j.soqInstructions]
+  [j.requirements, j.duty, j.extra, j.soqInstructions, j.supplementInstructions]
     .filter(Boolean)
     .join("\n");
 export function detect(t) {

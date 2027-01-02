@@ -27,6 +27,21 @@ export function writing({ main, s, j, id, save }, key) {
     "<h1>" +
     title +
     "</h1><section>" +
+    (key === "supplement" && j.supplementInstructions
+      ? `<aside><h3>Supplemental questionnaire</h3><p>Check the original form for checkboxes and formatting. Use the draft below for your notes if the department requires its own form.</p>${(
+          j.supplementLinks || []
+        )
+          .filter((u) => /^https:\/\//i.test(u))
+          .map(
+            (u) =>
+              '<a target="_blank" rel="noopener" href="' +
+              esc(u) +
+              '">Open original supplemental form ↗</a>',
+          )
+          .join(
+            "<br>",
+          )}<details><summary>Read extracted questions and choices</summary><p style="white-space:pre-wrap">${esc(j.supplementInstructions)}</p></details></aside>`
+      : "") +
     (key === "soq" && j.soqInstructions
       ? "<h3>SOQ instructions from this job</h3><p style='white-space:pre-wrap'>" +
         esc(j.soqInstructions) +
