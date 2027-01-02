@@ -1,3 +1,4 @@
+import { prepareDrafts, postingFor } from "./jobDraft.js";
 import { fields, bind, esc, link } from "./ui.js";
 import { detect, clues, sources } from "./analysis.js";
 import { copyJob } from "./model.js";
@@ -92,7 +93,14 @@ export function intake({ main, j, s, save, go, id, fresh }) {
       ],
       ["other", "Other required attachments"],
     ]) +
-    '</div><button id="create">' +
+    '</div><label><input id="draftAI" type="checkbox" ' +
+    (fresh &&
+    localStorage.getItem(
+      "shr-auto-" + (localStorage.getItem("shr-mode") || "demo"),
+    ) !== "no"
+      ? "checked"
+      : "") +
+    '> Prepare job-specific duties automatically</label><p>When assistance is allowed, this sends past job titles, duties and excerpts of job materials to OpenAI. Leave out private details. You choose which drafts to use.</p><button id="create">' +
     (fresh ? "Create job copy" : "Save sources") +
     "</button></section>";
   bind(draft, () => {});
@@ -202,17 +210,40 @@ export function intake({ main, j, s, save, go, id, fresh }) {
         (draft.loaded ??= []).push(url);
       });
     });
-  q("#create").onclick = () => {
+  q("#create").onclick = async () => {
     scan();
     if (!draft.title?.trim()) return alert("Enter a working title.");
-    if (fresh) {
+    const auto = q("#draftAI").checked;
+    if (!fresh && postingFor(draft) !== postingFor(j)) delete j.draftProgress;
+    if (fresh || auto) draft.manualDrafts = !auto;
+    if (fresh)
       s.jobs.unshift(copyJob(s.master, { ...draft, resume: s.resume }));
-      save();
-      go("job/0");
-    } else {
-      Object.assign(j, draft);
-      save();
-      go("job/" + id);
+    else Object.assign(j, draft);
+    const job = fresh ? s.jobs[0] : j;
+    save();
+    const button = q("#create");
+    if (auto) {
+      const route = location.hash;
+      const connected = () => button.isConnected && route === location.hash;
+      main
+        .querySelectorAll("input,textarea,select,button")
+        .forEach((el) => (el.disabled = true));
+      const leave = document.createElement("button");
+      leave.textContent = "Stop and open job";
+      leave.onclick = () => go("job/" + (fresh ? 0 : id));
+      button.after(leave);
+      button.setAttribute("role", "status");
+      button.textContent = "Job saved · Preparing duties…";
+      await prepareDrafts(
+        job,
+        save,
+        connected,
+        (n, total) =>
+          (button.textContent =
+            "Preparing duties · " + n + " of " + total + " reviewed"),
+      );
+      if (!connected()) return;
     }
+    go("job/" + (fresh ? 0 : id));
   };
 }

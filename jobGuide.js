@@ -56,7 +56,13 @@ export function guidance(j, id) {
     )}<p>Duty percentages describe time spent on work. Hiring scores are unknown.</p>${link("job/" + id + "/sources", "Read job sources", "text")}</div>${general}</div></section>`;
 }
 export function choices(el, r, j) {
-  if (!r.jobOrder || restricted(j) || j.policy !== "Assistance allowed") return;
+  if (
+    r.dutyGuide?.first ||
+    !r.jobOrder ||
+    restricted(j) ||
+    j.policy !== "Assistance allowed"
+  )
+    return;
   const field = el.querySelector('[data-field$=".duties"]');
   const { original, tailored } = r.jobOrder;
   const note = document.createElement("div");

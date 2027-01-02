@@ -1,3 +1,4 @@
+import { postingFor } from "./jobDraft.js";
 import { evidence } from "./dutyEvidence.js";
 import { showCount } from "./counts.js";
 import { esc } from "./ui.js";
@@ -32,23 +33,15 @@ export function dutyCoach(field, title, record, save, job) {
   host.className = "coach inlineCoach wide dutyGuide";
   host.dataset.for = "duties";
   field.closest("label").after(host);
-  const posting =
-    job && (job.duty?.trim() || job.requirements?.trim() || job.extra?.trim())
-      ? [
-          "Target job " + (job.title || "") + " " + (job.classification || ""),
-          job.duty?.slice(0, 3200),
-          job.requirements?.slice(0, 2300),
-          job.extra?.slice(0, 900),
-        ]
-          .filter(Boolean)
-          .join("\n")
-      : "";
+  const posting = postingFor(job);
   const context = JSON.stringify([title.value, posting]);
   const workspace = localStorage.getItem("shr-mode") || "demo";
   const pref = "shr-auto-" + workspace;
   const enabled = () =>
-    localStorage.getItem(pref) === "yes" ||
-    (workspace === "demo" && !localStorage.getItem(pref));
+    !job?.manualDrafts &&
+    !record.draftFailed &&
+    (localStorage.getItem(pref) === "yes" ||
+      (workspace === "demo" && !localStorage.getItem(pref)));
   host.innerHTML = `<div class="row"><strong>Duty statement coach</strong><label><input type="checkbox" data-auto> Automatic draft</label></div>
  <small>When on, OpenAI receives your job title and duties after you pause${posting ? " plus an excerpt of this posting or duty statement" : ""}. Practice text and replies go when you ask for feedback or send an answer. Leave out private details.</small>
  <button data-review>Show me what to change</button><div role="status"></div><button data-retry hidden>Try again</button>
@@ -127,7 +120,9 @@ export function dutyCoach(field, title, record, save, job) {
         ? "Already in your application"
         : state.history.length && state.first?.draft !== state.base
           ? "Use detailed duties"
-          : "Use short rewrite";
+          : posting
+            ? "Use this version"
+            : "Use short rewrite";
     q("apply").disabled = busy || !valid(mine.value);
     q("more").disabled = q("own").disabled = busy;
     q("undo").disabled = q("revert").disabled = busy;
@@ -207,9 +202,9 @@ export function dutyCoach(field, title, record, save, job) {
     const detailed = !!history.length && first?.draft !== state.base;
     q("state").hidden = !detailed;
     q("evidence").innerHTML =
-      detailed && first?.draft ? evidence(job, first) : "";
+      (detailed || posting) && first?.draft ? evidence(job, first) : "";
     q("base").hidden = !detailed || !state.base;
-    q("pending").hidden = detailed;
+    q("pending").hidden = detailed || !!posting;
     q("latest").classList.toggle("detailed", detailed);
     q("startnote").textContent =
       state.startNote ||
@@ -218,19 +213,24 @@ export function dutyCoach(field, title, record, save, job) {
     q("basereason").textContent =
       state.shortNote ||
       "This version uses only your first notes. Your follow-up details appear in version 3.";
-    q("benefit").textContent = detailed
-      ? "Why this version helps"
-      : "What changed and what’s missing";
+    q("benefit").textContent =
+      detailed || posting
+        ? "Why this version helps"
+        : "What changed and what’s missing";
     q("limit").textContent = first?.gap || "";
     q("initial").textContent =
       field.value === state.base
         ? "Short rewrite in application"
-        : "Use short rewrite";
+        : posting
+          ? "Use first job draft"
+          : "Use short rewrite";
     q("clean").textContent = state.base || "";
     q("heading").textContent =
       history.length && first?.draft !== state.base
         ? "3 · Detailed duties"
-        : "2 · Short rewrite";
+        : posting
+          ? "Suggested duties for " + job.title
+          : "2 · Short rewrite";
     const prior = new Set((state.back?.draft || "").toLowerCase().split(/\s+/));
     q("text").innerHTML = (first?.draft || "")
       .split(/(\s+)/)
@@ -251,12 +251,17 @@ export function dutyCoach(field, title, record, save, job) {
     q("own").hidden = !first?.draft;
     q("own").textContent = practice
       ? "Close practice"
-      : "Practice writing my own";
+      : posting
+        ? "Edit it myself"
+        : "Practice writing my own";
     q("practice").hidden = !practice;
     q("saved").textContent = "";
     q("tip").textContent = state.personalTip || "";
     mine.value = state.mine ?? state.current;
-    q("talk").hidden = !!practice || (!state.talking && detailed);
+    q("talk").hidden =
+      !!practice ||
+      (!state.talking && (detailed || !!posting) && !!first?.draft);
+    if (posting) q("more").textContent = "Make it even stronger";
     q("more").hidden = !q("talk").hidden;
     q("gap").hidden = !!first?.draft || !first?.gap;
     q("number").textContent =
@@ -309,7 +314,7 @@ export function dutyCoach(field, title, record, save, job) {
   q("apply").onclick = () => apply(mine.value);
   q("own").onclick = () => {
     state.practice = !state.practice;
-    state.mine ??= state.current;
+    state.mine ??= posting ? state.first.draft : state.current;
     save();
     draw();
     if (state.practice) mine.focus();
@@ -589,6 +594,9 @@ export function dutyCoach(field, title, record, save, job) {
       );
   }
   q("auto").onchange = () => {
+    if (job) delete job.manualDrafts;
+    delete record.draftFailed;
+    save();
     localStorage.setItem(pref, q("auto").checked ? "yes" : "no");
     document
       .querySelectorAll(".dutyGuide")

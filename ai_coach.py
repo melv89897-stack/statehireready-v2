@@ -73,6 +73,11 @@ def answer(payload):
     if guided and not payload.get("practicing"):
         guidance+=" The title is a past position. The posting is the target job, never evidence about the applicant. Connect a stated duty to a specific task in the posting. Ask one short plain-language question about how they did that work. For vague computer work ask which operating systems or programs they used when relevant. After a tool name ask what they did with it. For analysis ask what they compared, how they checked differences, then what they did with findings. Follow their answers, never assume they analyzed or supervised."
         stage=payload.get("interview")
+        if mode=="draft" and data["posting"]:
+            for key in ("jobQuote","draftQuote"):
+                schema["properties"][key]={"type":"string"}
+                schema["required"].append(key)
+            guidance+=" Produce a complete job-specific statement ready to use immediately without questions. Write in natural, plain language with concrete active verbs. Keep the applicant's voice and all distinct relevant facts. Avoid corporate jargon, boilerplate, inflation, keyword lists and generic openings. Lead with the strongest supported overlap. Never borrow duties or terms that imply new experience. If no overlap, polish only and explain the gap. Explain the change and why it matters to this job in feedback. In jobQuote copy a relevant exact 10-220 character excerpt of posting. In draftQuote copy the corresponding phrase verbatim from your draft. Leave unmatched quotes empty."
         if stage in ("next","skip"):
             schema={"type":"object","properties":{"question":{"type":"string"},"readiness":{"type":"string","enum":["ready","continue"]},"reason":{"type":"string"}},"required":["question","readiness","reason"],"additionalProperties":False}
             guidance+=" Interview only. Return only the next question. If the answer lists additional tasks, ask about one listed task most relevant to the target job. Interpret answer in the context of current_question. Avoid repeating answered or skipped questions. If skipped, move to another task. Once enough evidence is collected ask about any other relevant duties."

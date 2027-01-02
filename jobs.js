@@ -103,7 +103,24 @@ export function jobs(ctx) {
     (locked
       ? "This record is locked. Open Final review to make another copy."
       : "Start with the posting and linked instructions. Each document stays with this job.") +
-    "</p></aside><h2>Prepare</h2>" +
+    "</p></aside>" +
+    (!locked &&
+    j.draftProgress &&
+    j.policy === "Assistance allowed" &&
+    !restricted(j)
+      ? "<section><h2>Job-specific duties</h2><p>" +
+        j.draftProgress.ready +
+        " of " +
+        j.draftProgress.total +
+        " drafts prepared when saved. " +
+        (j.draftProgress.ready < j.draftProgress.total
+          ? "For missing drafts, use Show me what to change under Experience. "
+          : "") +
+        "Review or edit your drafts without an interview.</p>" +
+        link("copy/" + id, "Review duties") +
+        "</section>"
+      : "") +
+    "<h2>Prepare</h2>" +
     task(
       route + "/sources",
       "files",

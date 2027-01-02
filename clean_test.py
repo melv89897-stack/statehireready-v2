@@ -64,11 +64,23 @@ with sync_playwright() as p:
  t.select_option('[data-field=policy]',label='Assistance allowed')
  t.click('#create')
  t.wait_for_url('**/#job/0')
- t.goto('http://localhost:3000/#copy/0')
- box.locator('[data-review]').wait_for()
+ t.get_by_text('Review duties',exact=True).click()
+ box.get_by_text('Use this version',exact=True).wait_for()
+ assert f.input_value()=='Filed invoices.'
+ assert not box.locator('[data-talk]').is_visible()
+ click('use')
+ assert f.input_value()=='Filed documents.'
+ click('own')
+ mine=box.locator('[data-practice] textarea:not([data-response])')
+ assert mine.input_value()=='Filed documents.'
+ mine.fill('Filed vendor documents.')
+ click('apply')
+ assert f.input_value()=='Filed vendor documents.'
+ print('Automatic draft, use and edit without interview PASS')
  assert all(x in t.locator('.applicationContext').inner_text() for x in ['Real Estate Coordinator','Example Department','JC-123456'])
  f.fill('did filing')
  click('review')
+ click('more')
  assert box.locator('[data-finish]').is_disabled()
  box.locator('[data-talk] textarea').fill('N/A')
  assert box.locator('[data-finish]').is_disabled()
@@ -99,6 +111,7 @@ with sync_playwright() as p:
  t.route('**/api/coach',extra)
  f.fill('filed docs')
  click('review')
+ click('more')
  click('list')
  box.locator('[data-talk] textarea').fill('restocked supplies')
  click('ask')
