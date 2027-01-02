@@ -8,7 +8,7 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from html.parser import HTMLParser
 from urllib.parse import urlsplit,urljoin,parse_qs
 from urllib.request import build_opener,HTTPRedirectHandler,Request
-import json,sys,re
+import json,sys,re,zipfile,io,xml.etree.ElementTree as ET
 def allowed(url):
  p=urlsplit(url)
  return p.scheme=='https' and p.hostname and p.hostname.endswith('.ca.gov') and p.port in (None,443) and not p.username and not re.search('login|logout|calhrprivate|myaccount',url,re.I)
@@ -30,7 +30,7 @@ class Reader(HTMLParser):
   if t in ('script','style','noscript'):self.skip=False
   if t=='a' and self.link:
    url,name=self.link;self.link=None
-   if allowed(url) and re.search(r'duty|qualification|supplement|question|soq|specification|attachment|application form|examination|\.pdf|attached document|checklist|click here',name+' '+url,re.I):
+   if allowed(url) and re.search(r'duty|qualification|supplement|question|soq|specification|attachment|application form|department website|department of|specCrossRef|exam bulletin|examination|\.pdf|attached document|checklist|click here',name+' '+url,re.I):
     if url not in [x[0] for x in self.links]:self.links.append([url,name.strip()])
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw):super().__init__(*a,directory='public',**kw)
@@ -41,7 +41,7 @@ class Handler(SimpleHTTPRequestHandler):
  def parse_request(self):
   if not super().parse_request():return False
   if self.path=="/healthz" and self.command in ("GET","HEAD"):
-   self.send_response(200);self.send_header("X-Preview-Version","job-draft-18");self.end_headers()
+   self.send_response(200);self.send_header("X-Preview-Version","job-prep-19");self.end_headers()
    return False
   return preview_login.authorized(self, password)
  def log_message(self,*args):pass
@@ -69,7 +69,15 @@ class Handler(SimpleHTTPRequestHandler):
     data=f.read(8000001)
     if len(data)>8000000:raise ValueError()
     kind='application/pdf'
-    if not data.startswith(b'%PDF'):
+    if data.startswith(b'PK'):
+     with zipfile.ZipFile(io.BytesIO(data)) as z:
+      if z.getinfo('word/document.xml').file_size>8000000:raise ValueError()
+      root=ET.fromstring(z.read('word/document.xml'))
+      body='\n'.join(''.join(p.itertext()) for p in root.iter() if p.tag.endswith('}p'))
+      if not body.strip():raise ValueError()
+      data=json.dumps(dict(text=body[:120000],links=[])).encode();kind='application/json'
+    elif not data.startswith(b'%PDF'):
+     if b'\x00' in data[:500]:raise ValueError()
      parser=Reader(f.url);parser.feed(data.decode('utf8','replace'))
      body='\n'.join(' '.join(l.split()) for l in ''.join(parser.text).splitlines() if l.strip())
      if len(body)<100:raise ValueError()

@@ -1,3 +1,4 @@
+import { soqCoach } from "./soqCoach.js";
 import { answerCounts } from "./questionCheck.js";
 import { suggest } from "./localAI.js";
 import { fields, bind, esc, link } from "./ui.js";
@@ -63,6 +64,15 @@ export function writing({ main, s, j, id, save }, key) {
   const q = (x) => main.querySelector(x),
     editor = q('[data-field="' + key + '"]'),
     out = q("#output");
+  const finish = document.createElement("button");
+  finish.textContent = "Finish " + title + " and return to checklist";
+  finish.disabled = locked || !get().trim();
+  finish.onclick = () => {
+    (j.done ??= {})[key] = true;
+    save();
+    location.hash = "job/" + id;
+  };
+  q("#checks").before(finish);
   editor.style.minHeight = "270px";
   editor.spellcheck = !restricted(j);
   main
@@ -92,6 +102,12 @@ export function writing({ main, s, j, id, save }, key) {
       "</details>";
   };
   bind(j, () => {
+    finish.disabled = locked || !get().trim();
+    if (j.done) {
+      delete j.done[key];
+      for (const method of ["Online", "Mail", "Hand delivery"])
+        delete j.done[method + key];
+    }
     save();
     check();
   });
@@ -100,12 +116,24 @@ export function writing({ main, s, j, id, save }, key) {
     editor.value = v;
     editor.oninput();
   };
+  if (can && key === "soq") {
+    q('[data-mode="draft"]').textContent = "Prepare AI draft";
+    q('[data-mode="coach"]').textContent = "Coach my SOQ";
+  }
   let prior;
   const help = q("#helper");
   main.querySelectorAll("[data-mode]").forEach(
     (b) =>
       (b.onclick = () => {
         const mode = b.dataset.mode;
+        if (key === "soq") {
+          if (mode === "self") {
+            help.replaceChildren();
+            editor.focus();
+            return;
+          }
+          return soqCoach({ j, help, get, set, save, mode });
+        }
         const facts = j.profile.experience
           .map((r) => [r.company, r.duties].filter(Boolean).join(" — "))
           .concat(j.profile.education.map((r) => r.courses))

@@ -1,11 +1,18 @@
+import { formButton } from "./officialForm.js";
 import { guidance, choices } from "./jobGuide.js";
 import { courses } from "./education.js";
 import { restricted } from "./analysis.js";
 import { esc, fields, bind, link, icon } from "./ui.js";
 import { duration } from "./model.js";
 import { coach } from "./coach.js";
-const basics = [
+export const basics = [
   ["name", "Full name"],
+  ["calId", "CalCareer ID"],
+  ["street", "Mailing address"],
+  ["city", "City"],
+  ["county", "County"],
+  ["state", "State"],
+  ["zip", "ZIP code"],
   ["email", "Email", "email"],
   ["phone", "Phone"],
   ["school", "High school graduate?", ["Yes", "No"]],
@@ -21,7 +28,7 @@ const basics = [
     ],
   ],
 ];
-const schools = [
+export const schools = [
   ["institution", "Institution"],
   ["location", "Location"],
   ["study", "Course of study"],
@@ -31,7 +38,7 @@ const schools = [
   ["system", "Unit type", ["Semester", "Quarter"]],
   ["courses", "Courses and projects", "area"],
 ];
-const work = [
+export const work = [
   ["company", "Employer"],
   ["title", "Job title"],
   ["from", "Start date", "date"],
@@ -152,7 +159,23 @@ export function profile({ s, main, page, id, save, render }) {
     main
       .querySelectorAll(".record")
       .forEach((el, i) => choices(el, m.experience[i], job));
+  if (step === 3) formButton(main.querySelector("section"), m, job || {});
+  if (job && !locked && step === 3) {
+    const finish = document.createElement("button");
+    finish.textContent = "Finish STD 678 review and return to checklist";
+    finish.disabled =
+      !m.name?.trim() || !m.experience.some((r) => r.duties?.trim());
+    if (finish.disabled)
+      finish.insertAdjacentText("afterbegin", "Add name and duties first · ");
+    finish.onclick = () => {
+      (job.done ??= {}).application = true;
+      save();
+      location.hash = "job/" + id;
+    };
+    main.querySelector("section").append(finish);
+  }
   bind(m, () => {
+    if (job?.done) delete job.done.application;
     save();
     refresh();
   });
@@ -177,6 +200,7 @@ export function profile({ s, main, page, id, save, render }) {
     (b) =>
       (b.onclick = () => {
         if (confirm("Remove this record from this copy?")) {
+          if (job?.done) delete job.done.application;
           m[key].splice(+b.dataset.remove, 1);
           save();
           render();
@@ -186,6 +210,7 @@ export function profile({ s, main, page, id, save, render }) {
   const add = main.querySelector("#add");
   if (add)
     add.onclick = () => {
+      if (job?.done) delete job.done.application;
       m[key].push({});
       save();
       render();

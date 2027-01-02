@@ -623,3 +623,8 @@ aside label {
 .dutyOption small{display:block;margin-bottom:.5rem}
 @media(max-width:720px){.dutyGuide .dutyOption{grid-template-columns:minmax(0,1fr)}}
 .applicationContext{border-left:4px solid #00776b;background:#edf7f5;padding:1rem;border-radius:8px;overflow-wrap:anywhere}.applicationContext h3,.applicationContext p{margin:.35rem 0}.applicationContext small{font-weight:800;letter-spacing:.08em}
+.jobCheck{padding:12px 0;border-bottom:1px solid #d2e4e0}
+.jobCheck label{display:flex;gap:10px;align-items:center;margin:0}
+.jobCheck input[type=checkbox]{width:20px;height:20px;accent-color:#00776b}
+.jobCheck details{font-size:.9rem;margin:4px 0 0 30px}
+#links,#jobReview,#brief{overflow-wrap:anywhere}

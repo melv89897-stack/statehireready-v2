@@ -7,17 +7,26 @@ export function detect(t) {
     /final fil(?:ing|e) date\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i,
   );
   return {
-    title: t
-      .match(/job posting:\s*([^\n]+)|JC-\d+\s*[-–]\s*([^\n]+)/i)
-      ?.slice(1)
-      .find(Boolean)
-      ?.trim(),
-    code: t.match(/JC-\d+/i)?.[0],
-    agency: t.match(/(?:^|\n)(Department of [^\n]+)/i)?.[1],
-    classification: t
-      .match(/classification:\s*([^\n]+)|\b(ANALYST II?)\b/i)
-      ?.slice(1)
-      .find(Boolean),
+    title:
+      t.match(/working title:\s*([^\n]+)/i)?.[1]?.trim() ||
+      t
+        .match(/job posting:\s*([^\n]+)|JC-\d+\s*[-–]\s*([^\n]+)/i)
+        ?.slice(1)
+        .find(Boolean)
+        ?.trim(),
+    code: t
+      .match(/JC[- ]\d+/i)?.[0]
+      .toUpperCase()
+      .replace(" ", "-"),
+    agency:
+      t.match(/(?:^|\n)([^\n]+)\nJC[- ]\d+/i)?.[1] ||
+      t.match(/(?:^|\n)(Department of [^\n]+)/i)?.[1],
+    classification:
+      t.match(/classification:\s*([^\n]+)/i)?.[1] ||
+      t
+        .match(/classification:\s*([^\n]+)|\b(ANALYST II?)\b/i)
+        ?.slice(1)
+        .find(Boolean),
     date: d && [d[3], d[1].padStart(2, "0"), d[2].padStart(2, "0")].join("-"),
   };
 }

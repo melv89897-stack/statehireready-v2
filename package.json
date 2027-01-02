@@ -5,6 +5,7 @@
     "esbuild": "^0.28.2",
     "jspdf": "^4.2.1",
     "lucide": "^1.96.0",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38"
   },
   "type": "module",

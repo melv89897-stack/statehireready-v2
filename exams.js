@@ -1,6 +1,8 @@
-import { bind, fields } from "./ui.js";
-export function exams({ s, main, save, render }) {
+import { link, bind, fields } from "./ui.js";
+export function exams({ s, main, save, render, id }) {
+  const j = s.jobs[id];
   main.innerHTML =
+    (j ? link("job/" + id, "Return to job checklist", "text") : "") +
     "<h1>Exam eligibility</h1><p>Copy the dates from CalCareers → Exam / Assessment Records → Active Eligibility. Check minimum qualifications separately.</p>" +
     s.exams
       .map(
@@ -10,6 +12,7 @@ export function exams({ s, main, save, render }) {
             r,
             [
               ["title", "Classification"],
+              ["completed", "Exam completed on", "date"],
               ["code", "List code"],
               ["start", "Effective date", "date"],
               ["end", "Expiration date", "date"],
@@ -43,7 +46,7 @@ export function exams({ s, main, save, render }) {
   });
   check();
   main.querySelector("#add").onclick = () => {
-    s.exams.push({});
+    s.exams.push({ title: j?.classification || "" });
     save();
     render();
   };

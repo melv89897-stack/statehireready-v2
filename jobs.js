@@ -1,3 +1,4 @@
+import { checklist } from "./jobChecklist.js";
 import { esc, icon, link, fields, bind } from "./ui.js";
 import { copyJob } from "./model.js";
 export function rows(jobs) {
@@ -43,13 +44,14 @@ export function jobs(ctx) {
   if (tab === "review" || tab === "sources") {
     main.innerHTML =
       link(route, "← Application dashboard", "text") +
-      "<h1>Final review</h1><section><h2>Items to check</h2>" +
+      "<h1>Final review</h1><section id=jobReview></section><section><h2>Items to check</h2>" +
       issues.map((x) => "<p>• " + esc(x) + "</p>").join("") +
       "<p>Check all attachments, eligibility, AI rules and deadlines against the official posting. Run Check PDF in each editor after changes. Verify the final STD 678 in CalCareers.</p><details><summary>Source text</summary><p>" +
       esc(sources(j)) +
       '</p></details><div class="actions"><a class="btn" href="https://calcareers.ca.gov/" target="_blank" rel="noopener">Go to CalCareers ↗</a><button id="mark">' +
       (locked ? "Reopen a copy" : "Record submission") +
       "</button></div></section>";
+    checklist(main.querySelector("#jobReview"), j, s, id, save);
     main.querySelector("#mark").onclick = () => {
       if (locked) {
         const draft = structuredClone(j);
@@ -103,7 +105,7 @@ export function jobs(ctx) {
     (locked
       ? "This record is locked. Open Final review to make another copy."
       : "Start with the posting and linked instructions. Each document stays with this job.") +
-    "</p></aside>" +
+    "</p></aside><section id=jobReview></section>" +
     (!locked &&
     j.draftProgress &&
     j.policy === "Assistance allowed" &&
@@ -175,4 +177,5 @@ export function jobs(ctx) {
       issues.length + " reminders · verify original documents",
       "Review",
     );
+  checklist(main.querySelector("#jobReview"), j, s, id, save);
 }
