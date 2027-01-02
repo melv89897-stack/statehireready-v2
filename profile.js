@@ -123,6 +123,31 @@ export function profile({ s, main, page, id, save, render }) {
         "Time worked · " +
         duration(r.from, r.to || new Date().toISOString().slice(0, 10));
     });
+  if (step === 2)
+    main.querySelectorAll(".record").forEach((el) => {
+      const banner = document.createElement("aside");
+      banner.className = "wide applicationContext";
+      banner.innerHTML = job
+        ? `<small>JOB APPLICATION</small><h3>${esc(job.title || job.classification || "Untitled job")}</h3><p>${esc(job.agency || "Department not entered")} · ${esc(job.code || "Job control number not entered")}</p>Changes here apply only to this job. ${link("job/" + id + "/sources", "View job sources", "text")}`
+        : `<small>MASTER APPLICATION</small><h3>Experience for future applications</h3>No job selected. New job copies start with the duties saved here. ${link("new", "Add a job", "text")}`;
+      const past = document.createElement("p");
+      const update = () => {
+        past.textContent =
+          "Experience you’re describing · " +
+          ["title", "company"]
+            .map((key) =>
+              el.querySelector('[data-field$=".' + key + '"]').value.trim(),
+            )
+            .filter(Boolean)
+            .join(" at ");
+      };
+      el.addEventListener("input", update);
+      update();
+      banner.append(past);
+      el.querySelector('[data-field$=".duties"]')
+        .closest("label")
+        .before(banner);
+    });
   if (step === 2 && job)
     main
       .querySelectorAll(".record")
