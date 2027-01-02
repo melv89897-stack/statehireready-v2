@@ -1,3 +1,4 @@
+import { nextQuestion } from "./interview.js";
 import { postingFor } from "./jobDraft.js";
 import { evidence } from "./dutyEvidence.js";
 import { showCount } from "./counts.js";
@@ -43,8 +44,9 @@ export function dutyCoach(field, title, record, save, job) {
     (localStorage.getItem(pref) === "yes" ||
       (workspace === "demo" && !localStorage.getItem(pref)));
   host.innerHTML = `<div class="row"><strong>Duty statement coach</strong><label><input type="checkbox" data-auto> Automatic draft</label></div>
+ <p>A draft is suggested wording. Your duties above change only when you choose a version.</p>
  <small>When on, OpenAI receives your job title and duties after you pause${posting ? " plus an excerpt of this posting or duty statement" : ""}. Practice text and replies go when you ask for feedback or send an answer. Leave out private details.</small>
- <p>${posting ? "For " + esc([job.title, job.code, job.agency].filter(Boolean).join(" · ")) + " · Changes here stay in this job copy." : "Master application · Save your general duties here. Each job gets its own copy."}</p>
+ <p>${posting ? "For " + esc([job.title, job.code, job.agency].filter(Boolean).join(" · ")) + " · The coach compares your earlier duties with this opening and asks about relevant work you did. Your master stays unchanged." : "Master application · Save your general duties here. Each job gets its own copy."}</p>
  <button data-review>Show me what to change</button><div role="status"></div><button data-retry hidden>Try again</button>
  <div data-first hidden>
  <h3>Choose the duties to put in your application</h3>
@@ -169,7 +171,7 @@ export function dutyCoach(field, title, record, save, job) {
       ? "Save list"
       : "Save answer and ask next question";
     q("finish").textContent = "Finish & review";
-    q("skip").disabled = busy || !!reply.value.trim();
+    q("skip").disabled = busy;
     const answered =
       state.history.some((x) => !x.skipped && hasDetail(x.answer)) ||
       hasDetail(state.notes || "") ||
@@ -183,7 +185,8 @@ export function dutyCoach(field, title, record, save, job) {
         ? "Choose Finish & review or select Answer questions for more help."
         : "Choose Finish & review anytime, or save your answer to check whether more detail would help."
       : "Add a duty or answer a question to unlock version 3.";
-    q("send").disabled = busy || !hasDetail(reply.value);
+    q("send").disabled =
+      busy || !reply.value.trim() || (list && !hasDetail(reply.value));
     q("check").disabled = q("proof").disabled = busy || !mine.value.trim();
     mine.disabled = reply.disabled = busy;
     showCount(
@@ -404,11 +407,14 @@ export function dutyCoach(field, title, record, save, job) {
     if (action === "finish" && q("finish").disabled) return;
     const id = ++serial,
       initial = mode === "draft",
-      answer = follow
-        ? reply.value.trim()
-        : action === "revise"
-          ? state.personalAnswer.trim()
-          : "";
+      answer =
+        action === "skip"
+          ? ""
+          : follow
+            ? reply.value.trim()
+            : action === "revise"
+              ? state.personalAnswer.trim()
+              : "";
     const pending =
       follow && action !== "skip"
         ? (state.listMode ? state.response : state.notes)?.trim()
@@ -467,10 +473,11 @@ export function dutyCoach(field, title, record, save, job) {
         .json()
         .catch(() => ({ error: "The coach is unavailable. Please retry." }));
       if (id !== serial || !host.isConnected) return;
-      if (!r.ok || (!data.draft && !data.question))
+      if (
+        !r.ok ||
+        ((!follow || action === "finish") && !data.draft && !data.question)
+      )
         throw Error(data.error || "No draft returned.");
-      if (follow && action !== "finish" && !data.question?.trim())
-        throw Error("No new question returned. Please try again.");
       if (follow) {
         if (action !== "skip") {
           state.history.push(...additions);
@@ -482,16 +489,35 @@ export function dutyCoach(field, title, record, save, job) {
             answer: answer || "Skipped",
             skipped: action === "skip",
           });
+        state.response = "";
         if (action !== "finish") state.listMode = false;
         reply.value = "";
       }
-      if (follow && action !== "finish" && data.question) {
+      if (follow && action !== "finish") {
+        const next = nextQuestion(
+          data.question,
+          state.history,
+          state.original,
+          posting,
+        );
+        const hasFacts =
+          state.history.some((x) => !x.skipped && hasDetail(x.answer)) ||
+          hasDetail(state.notes || "");
         state.ready =
           data.readiness === "ready" &&
           state.history.some((x) => !x.skipped && hasDetail(x.answer))
             ? data.reason || "You can keep adding details if you remember more."
             : "";
-        state.first.question = data.question;
+        if (!next) {
+          if (hasFacts)
+            state.ready =
+              "You’ve reached the end of the questions. Review your answers or add a final detail.";
+          else {
+            state.listMode = true;
+            reply.value = state.notes || "";
+          }
+        }
+        state.first.question = next || "What else would you like to add?";
         state.talking = true;
         status.textContent =
           action === "skip"
@@ -534,11 +560,18 @@ export function dutyCoach(field, title, record, save, job) {
           state.shortNote = [data.feedback, data.gap].filter(Boolean).join(" ");
           if (data.draft) state.base = data.draft;
         }
+        if (follow && action === "finish")
+          data.question = nextQuestion(
+            data.question,
+            state.history,
+            state.original,
+            posting,
+          );
         if (follow && state.first?.draft && !state.base)
           state.base = state.first.draft;
         state.ready = "";
         state.first = data;
-        state.talking = follow && !!data.question;
+        state.talking = follow && action !== "finish" && !!data.question;
         message.textContent =
           data.draft?.length > field.maxLength
             ? "Over the limit. Ask for a shorter version."
@@ -570,7 +603,16 @@ export function dutyCoach(field, title, record, save, job) {
   q("retry").onclick = () => retry();
   q("check").onclick = () => send("coach");
   q("proof").onclick = () => send("review");
-  q("skip").onclick = () => send("coach", true, "skip");
+  q("skip").onclick = () => {
+    if (
+      reply.value.trim() &&
+      !confirm(
+        "Skip this question and discard the unsent answer? Choose Cancel to keep it.",
+      )
+    )
+      return;
+    send("coach", true, "skip");
+  };
   q("continue").onclick = () => {
     state.ready = "";
     save();

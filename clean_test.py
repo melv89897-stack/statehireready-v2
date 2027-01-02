@@ -168,3 +168,21 @@ with sync_playwright() as p:
  click('finish')
  assert box.locator('[data-extra]').input_value()=='Answered calls'
  print('Final notes and return PASS')
+ click('return')
+ t.route('**/api/coach',coach)
+ f.fill('scheduled visits and called clients')
+ click('review')
+ click('more')
+ def repeat(r):
+  d=r.request.post_data_json
+  assert 'Real Estate Coordinator' in d['posting'] and 'Organize invoice files' in d['posting']
+  assert d['original']=='scheduled visits and called clients'
+  r.fulfill(json=dict(question=d['question'],readiness='continue',reason=''))
+ t.route('**/api/coach',repeat)
+ for short in ['yes','no','N/A','']:
+  current=box.locator('[data-question]').inner_text()
+  box.locator('[data-talk] textarea').fill(short)
+  assert box.locator('[data-skip]').is_enabled()
+  click('send' if short else 'skip')
+  t.wait_for_function("q=>document.querySelector('[data-question]').innerText!==q",arg=current)
+ print('Job context, short replies, repeated questions and skip PASS')
