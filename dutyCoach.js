@@ -44,15 +44,16 @@ export function dutyCoach(field, title, record, save, job) {
       (workspace === "demo" && !localStorage.getItem(pref)));
   host.innerHTML = `<div class="row"><strong>Duty statement coach</strong><label><input type="checkbox" data-auto> Automatic draft</label></div>
  <small>When on, OpenAI receives your job title and duties after you pause${posting ? " plus an excerpt of this posting or duty statement" : ""}. Practice text and replies go when you ask for feedback or send an answer. Leave out private details.</small>
+ <p>${posting ? "For " + esc([job.title, job.code, job.agency].filter(Boolean).join(" · ")) + " · Changes here stay in this job copy." : "Master application · Save your general duties here. Each job gets its own copy."}</p>
  <button data-review>Show me what to change</button><div role="status"></div><button data-retry hidden>Try again</button>
  <div data-first hidden>
  <h3>Choose the duties to put in your application</h3>
- <div class="dutyOption"><div><b>1 · Your original</b><p data-original></p><button data-keep>Keep my wording</button></div>
+ <div class="dutyOption"><div><b>1 · Your original</b><p data-original></p><button data-keep>Keep my wording</button> <button data-edit-keep>Edit duties</button></div>
  <aside><b>What a reviewer can tell</b><p data-startnote></p><a target="_blank" rel="noopener" href="https://calcareers.ca.gov/pdf/std678.pdf">STD 678 · Duties performed ↗</a></aside></div>
- <div data-base class="dutyOption" hidden><div><b>2 · Short rewrite</b><p data-clean></p><button data-initial>Use short rewrite</button></div>
+ <div data-base class="dutyOption" hidden><div><b>2 · Short rewrite</b><p data-clean></p><button data-initial>Use short rewrite</button> <button data-edit-initial>Edit duties</button></div>
  <aside><b>What changed and what’s missing</b><p data-basereason></p></aside></div>
  <div class="dutyOption" data-latest><div><b data-heading></b><p data-text></p><small data-count></small>
- <button data-use>Use short rewrite</button></div>
+ <button data-use>Use short rewrite</button> <button data-edit-use>Edit duties</button></div>
  <aside data-explain><div data-evidence></div><b data-benefit></b><p data-why></p><p data-limit></p><div data-state><b>California screening guidance</b><p>CalHR lists relevant experience, proficiency with tools and results as possible criteria. Naming the task, how you did it and what you produced helps a reviewer assess your experience.</p>
  <p><a href="https://calcareers.ca.gov/pdf/std678.pdf#page=4" target="_blank" rel="noopener">STD 678 · Employment history, p. 4 ↗</a></p></div>
  <a href="https://calhr.ca.gov/wp-content/uploads/sites/361/2026/07/Hiring-Guide-Final-for-Statewide-Distribution.pdf#page=5" target="_blank" rel="noopener">CalHR hiring guide · Section II, p. 5 ↗</a></aside></div>
@@ -91,6 +92,8 @@ export function dutyCoach(field, title, record, save, job) {
     state.single = true;
     save();
   }
+  if (state.first?.draft && !state.base && state.back?.draft)
+    state.base = state.back.draft;
   function clear() {
     for (const key of Object.keys(state)) delete state[key];
     Object.assign(state, {
@@ -302,6 +305,33 @@ export function dutyCoach(field, title, record, save, job) {
       : "Duties updated in your application.";
     draw();
     field.scrollIntoView({ block: "center" });
+  }
+  for (const key of ["keep", "initial", "use"]) {
+    q("edit-" + key).onclick = () => {
+      if (busy) return;
+      const value =
+        key === "keep"
+          ? state.original
+          : key === "initial"
+            ? state.base
+            : state.first.draft;
+      if (
+        state.mine &&
+        state.mine !== value &&
+        state.mine !== state.current &&
+        !confirm(
+          "Replace your practice text with this version? Your application will stay unchanged.",
+        )
+      )
+        return;
+      state.mine = value;
+      state.practice = true;
+      state.personalTip = state.personalQuestion = state.personalAnswer = "";
+      q("revert").hidden = true;
+      save();
+      draw();
+      mine.focus();
+    };
   }
   q("keep").onclick = () => apply(state.original);
   q("initial").onclick = () => apply(state.base);

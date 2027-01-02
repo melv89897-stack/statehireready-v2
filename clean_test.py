@@ -40,6 +40,10 @@ with sync_playwright() as p:
  assert f.input_value()=='Filed documents.'
  click('use')
  assert f.input_value()=='Filed invoices.'
+ click('edit-initial')
+ assert box.locator('[data-practice] textarea').first.input_value()=='Filed documents.'
+ assert f.input_value()=='Filed invoices.'
+ click('own')
  click('initial')
  assert f.input_value()=='Filed documents.'
  click('keep')

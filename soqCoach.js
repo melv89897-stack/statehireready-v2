@@ -1,8 +1,9 @@
+import { promptNotes, promptsFor } from "./questionCheck.js";
 import { esc } from "./ui.js";
 import { showCount } from "./counts.js";
 import { restricted } from "./analysis.js";
 import { postingFor } from "./jobDraft.js";
-export function soqCoach({ j, help, get, set, save, mode }) {
+export function soqCoach({ j, help, get, set, save, mode, refreshPlan }) {
   const state = (j.soqGuide ??= { turns: [] });
   const possible = [j.requirements, j.extra]
     .filter(Boolean)
@@ -27,6 +28,7 @@ export function soqCoach({ j, help, get, set, save, mode }) {
     q(key).oninput = () => {
       state[key] = q(key).value;
       if (key === "prompts") {
+        refreshPlan();
         state.turns = [];
         state.question = "";
         state.reply = "";
@@ -47,8 +49,12 @@ export function soqCoach({ j, help, get, set, save, mode }) {
         ? `<label>${esc(state.question)}<textarea data-reply placeholder="Type your answer here">${esc(state.reply)}</textarea></label><button data-next>Save and ask next question</button> <button data-finish>Finish with my answers</button>`
         : "");
     if (state.question) {
+      const count = document.createElement("small");
+      q("reply").after(count);
+      showCount(count, state.reply || "");
       q("reply").oninput = () => {
         state.reply = q("reply").value;
+        showCount(count, state.reply);
         save();
       };
       q("next").onclick = () => request("coach");
@@ -110,7 +116,12 @@ export function soqCoach({ j, help, get, set, save, mode }) {
         mode: action,
         title: j.title || "",
         original: current,
-        answer: state.notes || "",
+        answer: [
+          state.notes,
+          ...promptNotes(j).map((x) => x.question + "\n" + x.answer),
+        ]
+          .filter(Boolean)
+          .join("\n"),
         draft: JSON.stringify({
           prompts: state.prompts,
           wordLimit: j.soqWords,
@@ -142,12 +153,18 @@ export function soqCoach({ j, help, get, set, save, mode }) {
       if (!res.ok) throw Error(reply.error || "Please retry.");
       state.turns = turns;
       state.reply = "";
-      state.question = reply.question;
+      state.question = turns.some(
+        (t) =>
+          t.question.trim().toLowerCase() ===
+          reply.question?.trim().toLowerCase(),
+      )
+        ? ""
+        : reply.question;
       if (reply.draft && action !== "coach") {
         const label =
           action === "review"
             ? "Proofread version"
-            : turns.length || state.notes
+            : turns.length || state.notes || promptNotes(j).length
               ? "With your details"
               : "From your experience";
         state.options = [
@@ -158,7 +175,13 @@ export function soqCoach({ j, help, get, set, save, mode }) {
       save();
       draw();
       msg.textContent =
-        reply.feedback || "Review the suggestion before using it.";
+        action === "coach" && !state.question
+          ? (reply.feedback || "") +
+            " Choose Write from my experience when ready."
+          : reply.feedback || "Review the suggestion before using it.";
+      (state.question ? q("reply") : q("options")).scrollIntoView({
+        block: "center",
+      });
     } catch (e) {
       msg.textContent = e.message + " Your draft is unchanged.";
     } finally {
@@ -169,6 +192,8 @@ export function soqCoach({ j, help, get, set, save, mode }) {
   q("interview").onclick = () => request("coach");
   q("grammar").onclick = () => request("review");
   draw();
-  if (mode === "coach") q("interview").focus();
+  if (promptsFor(j).length && !state.question && !state.options?.length)
+    request(mode);
+  else if (mode === "coach") q("interview").focus();
   else q("prompts").focus();
 }

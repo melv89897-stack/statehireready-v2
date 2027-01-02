@@ -1,3 +1,5 @@
+import { planner } from "./soqPlanner.js";
+import { missingAnswers } from "./questionCheck.js";
 import { soqCoach } from "./soqCoach.js";
 import { answerCounts } from "./questionCheck.js";
 import { suggest } from "./localAI.js";
@@ -38,6 +40,12 @@ export function writing({ main, s, j, id, save }, key) {
     "<fieldset " +
     (locked ? "disabled" : "") +
     ">" +
+    (key === "soq"
+      ? '<div id="planner"></div>' +
+        (can
+          ? "<p>Prepare AI draft and Coach my SOQ send your questions, notes, current draft, replies, job excerpts, work duties and courses to OpenAI. Leave out private details.</p>"
+          : "")
+      : "") +
     (can
       ? '<div class="actions"><button data-mode="draft">Write it for me</button><button data-mode="coach">Coach me</button><button data-mode="self">I’ll write it myself</button></div>'
       : "<p>Manual review only. Confirm assistance rules in Job sources before using templates.</p>") +
@@ -74,6 +82,16 @@ export function writing({ main, s, j, id, save }, key) {
   finish.textContent = "Finish " + title + " and return to checklist";
   finish.disabled = locked || !get().trim();
   finish.onclick = () => {
+    if (
+      key === "soq" &&
+      missingAnswers(j).length &&
+      !confirm(
+        "I couldn’t match numbered responses for " +
+          missingAnswers(j).join(", ") +
+          ". Have you verified that every question is answered?",
+      )
+    )
+      return;
     (j.done ??= {})[key] = true;
     save();
     location.hash = "job/" + id;
@@ -122,6 +140,11 @@ export function writing({ main, s, j, id, save }, key) {
     editor.value = v;
     editor.oninput();
   };
+  const refreshPlan = () => planner(q("#planner"), j, save, set, locked);
+  if (key === "soq") {
+    refreshPlan();
+    q('[data-field="soqEach"]').addEventListener("input", refreshPlan);
+  }
   if (can && key === "soq") {
     q('[data-mode="draft"]').textContent = "Prepare AI draft";
     q('[data-mode="coach"]').textContent = "Coach my SOQ";
@@ -138,7 +161,7 @@ export function writing({ main, s, j, id, save }, key) {
             editor.focus();
             return;
           }
-          return soqCoach({ j, help, get, set, save, mode });
+          return soqCoach({ j, help, get, set, save, mode, refreshPlan });
         }
         const facts = j.profile.experience
           .map((r) => [r.company, r.duties].filter(Boolean).join(" — "))

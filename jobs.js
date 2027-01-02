@@ -63,7 +63,7 @@ export function jobs(ctx) {
       }
       if (
         confirm(
-          "Already submitted on CalCareers? This records your confirmation here and locks this copy.",
+          "Already submitted online, by mail or in person? This records your confirmation here and locks this copy.",
         )
       ) {
         j.status = "Submitted";

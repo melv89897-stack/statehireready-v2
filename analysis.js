@@ -1,3 +1,4 @@
+import { missingAnswers } from "./questionCheck.js";
 import { answerCounts } from "./questionCheck.js";
 import { wordCount } from "./counts.js";
 export const sources = (j) =>
@@ -229,5 +230,12 @@ export function audit(j, s) {
   if (j.links?.some((url) => !j.loaded?.includes(url)))
     issues.push("Review unread links under Job sources.");
   if (j.other) issues.push("Check additional attachments: " + j.other);
+  const missing = missingAnswers(j);
+  if (missing.length)
+    issues.push(
+      "Check SOQ responses " +
+        missing.join(", ") +
+        ". I couldn’t match those numbers in the draft.",
+    );
   return issues;
 }

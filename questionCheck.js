@@ -22,3 +22,29 @@ export function answerCounts(text, limit) {
     "\nIncludes any repeated prompt text. Verify how the posting counts prompts."
   );
 }
+
+export function promptsFor(j) {
+  const source = j.soqGuide?.prompts ?? j.soqInstructions ?? "";
+  const matches = [
+    ...source.matchAll(/^[ \t]*(?:question\s+)?(\d{1,2})[.):]\s+([^\n]+)/gim),
+  ];
+  return matches.map((m, i) => ({
+    number: m[1],
+    text: source.slice(m.index, matches[i + 1]?.index).trim(),
+  }));
+}
+export function promptNotes(j) {
+  return promptsFor(j)
+    .map(({ text }) => ({ question: text, answer: j.soqNotes?.[text]?.trim() }))
+    .filter((x) => x.answer);
+}
+export function missingAnswers(j) {
+  const prompts = promptsFor(j);
+  if (!j.soq?.trim() || prompts.length < 2) return [];
+  const answered = new Set(
+    j.soq
+      .split(/(?=^[ \t]*(?:question\s+)?\d+[.):]\s+)/im)
+      .map((s) => s.trim().match(/^(?:question\s+)?(\d+)[.):]\s+\S/i)?.[1]),
+  );
+  return prompts.filter((p) => !answered.has(p.number)).map((p) => p.number);
+}

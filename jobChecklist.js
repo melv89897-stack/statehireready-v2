@@ -67,9 +67,20 @@ export function checklist(root, j, s, id, save) {
         } </div>`;
       })
       .join("");
-  const progress = () =>
-    (root.querySelector("[data-progress]").textContent =
-      root.querySelectorAll("[data-task]:checked").length + " items checked");
+  const progress = () => {
+    const remaining = entries
+      .filter((x) => x.status === "Required" || x.key === "application")
+      .filter(
+        (x) => !root.querySelector('[data-task="' + x.key + '"]').checked,
+      );
+    root.querySelector("[data-progress]").textContent =
+      root.querySelectorAll("[data-task]:checked").length +
+      " items checked · " +
+      (remaining.length
+        ? "Still to finish or verify — " +
+          remaining.map((x) => x.label).join(", ")
+        : "Application and known required items checked. Verify conditional items and attachments.");
+  };
   root.onchange = (e) => {
     const key = e.target.dataset.task;
     if (!key || locked) return;
